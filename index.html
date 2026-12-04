@@ -270,7 +270,7 @@ ww-start-viewer</code></pre>
     <div class="cols">
       <div>
         <p>A normal Wayland desktop runs inside WSL. WSL has no display device of its own, so the dxgdrm kernel module adds one: a DRM device, the same kind of device that a graphics card gets in <code>/dev/dri</code>. The compositor (mutter, KWin or Hyprland) uses its virtual displays like real monitors, one for each viewer window. Weaselway patches all three compositors for bugs that show up on these virtual displays.</p>
-        <p>Apps draw on your GPU through Mesa's d3d12 driver. With dxgdrm, the driver can now export a window's buffer as a dma-buf (a handle to GPU memory that another program can open). The compositor then uses the app's buffer directly, without a copy.</p>
+        <p>Apps draw on your GPU with OpenGL or Vulkan, through Mesa's d3d12 or dzn driver. With dxgdrm, both drivers can now export a window's buffer as a dma-buf (a handle to GPU memory that another program can open). The compositor then uses the app's buffer directly, without a copy.</p>
       </div>
       <div>
         <p>The viewer is FreeRDP built for Windows. When it starts, it shares GPU textures with WSL. Each time the compositor shows a new frame on a virtual display, the weaselwayd daemon draws it into one of these textures, and the viewer puts it on the screen.</p>
