@@ -268,8 +268,14 @@ ww-start-viewer</code></pre>
       <li>Viewer<small>FreeRDP on Windows</small></li>
     </ol>
     <div class="cols">
-      <p>dxgdrm is a Linux kernel module that adds a DRM device to WSL. The compositor (mutter, KWin or Hyprland) drives its virtual display like a monitor. With dxgdrm, Mesa's d3d12 driver can now export dma-bufs, so apps hand their windows to the compositor without leaving the GPU. Weaselway patches all three compositors for bugs that show up on the virtual display.</p>
-      <p>The viewer is FreeRDP built for Windows. It shares GPU textures with WSL, and weaselwayd draws each finished frame into one of them. If sharing fails, weaselwayd sends the frames through shared memory instead. Keyboard, mouse, touchpad and audio use the same connection. The <a href="https://github.com/weaselway/weaselway/blob/main/ARCHITECTURE.md" target="_blank">architecture overview</a> has the details.</p>
+      <div>
+        <p>A normal Wayland desktop runs inside WSL. WSL has no display device of its own, so the dxgdrm kernel module adds one: a DRM device, the same kind of device that a graphics card gets in <code>/dev/dri</code>. The compositor (mutter, KWin or Hyprland) uses its virtual displays like real monitors, one for each viewer window. Weaselway patches all three compositors for bugs that show up on these virtual displays.</p>
+        <p>Apps draw on your GPU through Mesa's d3d12 driver. With dxgdrm, the driver can now export a window's buffer as a dma-buf (a handle to GPU memory that another program can open). The compositor then uses the app's buffer directly, without a copy.</p>
+      </div>
+      <div>
+        <p>The viewer is FreeRDP built for Windows. When it starts, it shares GPU textures with WSL. Each time the compositor shows a new frame on a virtual display, the weaselwayd daemon draws it into one of these textures, and the viewer puts it on the screen.</p>
+        <p>If the textures cannot be shared, weaselwayd sends the frames through the shared memory that WSL sets up for WSLg. Keyboard, mouse, touchpad and audio go over the RDP connection between the viewer and WSL. The <a href="https://github.com/weaselway/weaselway/blob/main/ARCHITECTURE.md" target="_blank">architecture overview</a> has the details.</p>
+      </div>
     </div>
   </section>
 </div>
