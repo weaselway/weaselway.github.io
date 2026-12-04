@@ -268,7 +268,7 @@ ww-start-viewer</code></pre>
       <li>Viewer<small>FreeRDP on Windows</small></li>
     </ol>
     <div class="cols">
-      <p>The compositor is the program that draws the desktop, such as GNOME's mutter or Plasma's KWin. dxgdrm is a Linux kernel module that gives the compositor a virtual display, which it uses like a monitor. Weaselway patches mutter, KWin and Hyprland to fix bugs that show up on this virtual display.</p>
+      <p>The compositor is the program that draws the desktop, such as GNOME's mutter or Plasma's KWin. dxgdrm is a Linux kernel module that adds a DRM device (the kernel's interface to graphics hardware) with a virtual display, which the compositor uses like a monitor. With dxgdrm, Mesa's d3d12 driver can also export an app's window contents as a dma-buf (a buffer that another program can use directly), so apps hand their output straight to the compositor on the GPU. Weaselway patches mutter, KWin and Hyprland to fix bugs that show up on this virtual display.</p>
       <p>The viewer is a Windows build of FreeRDP. It shares GPU textures with WSL, and the weaselwayd daemon draws each finished frame into one of them for the viewer to show. If the textures cannot be shared, weaselwayd sends the frames through shared memory instead. Keyboard, mouse, touchpad and audio go over the same connection. The <a href="https://github.com/weaselway/weaselway/blob/main/ARCHITECTURE.md" target="_blank">architecture overview</a> has the details.</p>
     </div>
   </section>
