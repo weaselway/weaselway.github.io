@@ -169,7 +169,8 @@
 
   <section id="why">
     <h2>Why not just WSLg?</h2>
-    <p class="intro">WSL already runs Linux GUI apps through WSLg. WSLg shows single app windows, though, and has no way to show a whole desktop. Weaselway is for developers whose company gives them a Windows laptop but who want to work in Linux. It also lets you try a Linux desktop without installing a second operating system. You get GNOME's overview, Plasma's panels or a tiling compositor such as Hyprland.</p>
+    <p class="intro">WSL already runs Linux GUI apps through WSLg. WSLg shows single app windows, though, and has no way to show a whole desktop. It also copies every frame off the GPU into system memory, then into WSLg's shared memory, and its viewer uploads the frame back to the GPU to show it. Weaselway keeps the frames on the GPU.</p>
+    <p class="intro">Weaselway is for developers whose company gives them a Windows laptop but who want to work in Linux. It also lets you try a Linux desktop without installing a second operating system. You get GNOME's overview, Plasma's panels or a tiling compositor such as Hyprland.</p>
     <div class="compare">
       <div class="vs ours">
         <span class="how">Weaselway</span>
