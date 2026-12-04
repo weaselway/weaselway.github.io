@@ -179,6 +179,7 @@
           <li>Right Shift+Right Ctrl+Enter switches a window to fullscreen and back.</li>
           <li>GNOME, Plasma or another compositor arranges the apps.</li>
           <li>The desktop's panel, workspaces, settings and touchpad gestures work.</li>
+          <li>Each frame stays on the GPU. The desktop draws into a texture that the viewer shows directly.</li>
         </ul>
       </div>
       <div class="vs">
@@ -189,6 +190,7 @@
           <li>Windows arranges the app windows.</li>
           <li>The Linux desktop's panel, workspaces and settings are missing.</li>
           <li>Linux and Windows apps mix on one desktop, so working with them feels disjointed.</li>
+          <li>Each frame is copied from the GPU to system memory and then into WSLg's shared memory. The viewer uploads it back to the GPU to show it.</li>
         </ul>
       </div>
     </div>
