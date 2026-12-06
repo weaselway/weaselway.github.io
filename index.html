@@ -25,13 +25,13 @@
   @font-face { font-family: "Space Grotesk"; font-weight: 500 700; font-display: swap; src: url(fonts/space-grotesk-latin.woff2) format("woff2"); }
   :root {
     --bg: #f7f3e3; --fg: #0b2230; --muted: #4f5f66; --line: #e3d9b0;
-    --card: #fffdf4; --accent: #c62323; --code: #eee6c4;
+    --card: #fffdf4; --accent: #c62323; --code: #eee6c4; --tile: #efe7c8; --mark4: var(--hero);
     --hero: #003049; --red: #d62828; --orange: #f77f00; --gold: #fcbf49; --cream: #eae2b7;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #001a28; --fg: #eae2b7; --muted: #9db0b5; --line: #0f3a50;
-      --card: #00243a; --accent: #fcbf49; --code: #002d47;
+      --card: #00243a; --accent: #fcbf49; --code: #002d47; --tile: var(--card); --mark4: var(--cream);
     }
   }
   * { box-sizing: border-box; }
@@ -113,8 +113,15 @@
   .note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
 
   /* Features */
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: 1rem; }
-  .card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: .8rem; padding: 1.1rem 1.2rem; }
+  /* 8 items fill 4, 2 or 1 columns evenly. */
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .card { background: var(--tile); border-radius: .5rem; padding: 1.2rem 1.3rem 1.4rem; }
+  .card h3::before { content: ""; display: block; width: 1.6rem; height: 4px; margin-bottom: .8rem; background: var(--mark); }
+  .card:nth-child(4n+1) { --mark: var(--red); }
+  .card:nth-child(4n+2) { --mark: var(--orange); }
+  .card:nth-child(4n+3) { --mark: var(--gold); }
+  .card:nth-child(4n) { --mark: var(--mark4); }
+  @media (max-width: 60rem) { .grid { grid-template-columns: repeat(2, 1fr); } }
   .card p { margin: 0; color: var(--muted); font-size: .95rem; }
 
   /* Flow */
@@ -134,7 +141,7 @@
     .hero { padding: 3rem 0 6rem; }
     .shot { margin-top: -4.5rem; }
     .controls .arrow { display: none; }
-    .distro, .then, .cols, .compare, .stats { grid-template-columns: 1fr; }
+    .distro, .then, .cols, .compare, .stats, .grid { grid-template-columns: 1fr; }
     .distro, .then { padding: 1.1rem 1rem; }
     .distro pre, .then pre { font-size: .72rem; padding: .7rem .8rem; }
     .flow { flex-direction: column; gap: 1.5rem; }
