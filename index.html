@@ -6,7 +6,7 @@
 <title>Weaselway: a GPU-accelerated Linux desktop on WSL2</title>
 <meta name="description" content="Weaselway runs GNOME, Plasma or another Wayland desktop on WSL2, renders it on your GPU, and shows it in a window on Windows.">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#2c1a52">
+<meta name="theme-color" content="#183025">
 <link rel="canonical" href="https://weaselway.narf.zone/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Weaselway">
@@ -24,14 +24,13 @@
   @font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url(fonts/inter-latin.woff2) format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500 700; font-display: swap; src: url(fonts/space-grotesk-latin.woff2) format("woff2"); }
   :root {
-    --bg: #f7f6fb; --fg: #1b1a22; --muted: #5e5b6b; --line: #e2dfec;
-    --card: #ffffff; --accent: #c2541b; --code: #f0eef6;
-    --hero: linear-gradient(135deg, #1a1440 0%, #4a1f6e 45%, #b8432a 85%, #e8873a 100%);
+    --bg: #f3f4ef; --fg: #1b221e; --muted: #5a645e; --line: #dadfd6;
+    --card: #fbfcf8; --accent: #2d6a4f; --code: #e8ebe3; --hero: #183025;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #111018; --fg: #ecebf2; --muted: #a6a3b5; --line: #2a2836;
-      --card: #1a1923; --accent: #f0904f; --code: #22202d;
+      --bg: #0f1411; --fg: #e2e8e3; --muted: #9aa69e; --line: #26302a;
+      --card: #161d19; --accent: #74c69d; --code: #1d2620;
     }
   }
   * { box-sizing: border-box; }
@@ -54,12 +53,7 @@
   pre code { background: none; padding: 0; }
 
   /* Hero */
-  .hero { background: var(--hero); color: #fff; padding: 4.5rem 0 11rem; position: relative; overflow: hidden; }
-  .hero::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(60rem 30rem at 85% -10%, rgba(255,255,255,.18), transparent 60%);
-  }
-  .hero .wrap { position: relative; z-index: 1; }
+  .hero { background: var(--hero); color: #fff; padding: 4.5rem 0 11rem; }
   .hero h1 { font-size: clamp(2.6rem, 8vw, 4.2rem); line-height: 1; margin: 0 0 1rem; letter-spacing: -.03em; }
   .hero .lead { font-size: clamp(1.2rem, 3vw, 1.6rem); line-height: 1.35; max-width: 38rem; margin-bottom: .9rem; font-weight: 500; }
   .hero .sub { color: rgba(255,255,255,.8); max-width: 36rem; }
@@ -67,11 +61,11 @@
   .chips li { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-radius: 2rem; padding: 0 .8rem; height: 2rem; place-content: center; font-size: .9rem; font-weight: 600; }
   .buttons { display: flex; flex-wrap: wrap; gap: .75rem; }
   .btn { display: block; padding: 0 1.2rem; height: 3rem; place-content: center; border-radius: .6rem; text-decoration: none; font-weight: 600; }
-  .btn.primary { background: #fff; color: #3a1752; }
+  .btn.primary { background: #fff; color: var(--hero); }
   .btn.ghost { color: #fff; border: 1px solid rgba(255,255,255,.5); }
 
   .shot { margin: -8.5rem auto 0; position: relative; z-index: 2; }
-  .slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: .8rem; box-shadow: 0 25px 70px rgba(20,10,50,.35); }
+  .slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: .8rem; box-shadow: 0 25px 70px rgba(0,0,0,.3); }
   .slides::-webkit-scrollbar { display: none; }
   @media (prefers-reduced-motion: no-preference) { .slides { scroll-behavior: smooth; } }
   .slides picture { flex: 0 0 100%; scroll-snap-align: start; }
@@ -101,14 +95,13 @@
   /* Stats */
   .stats { list-style: none; padding: 0; margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
   .stats li { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 1.1rem 1.2rem; text-align: center; }
-  .stats strong { display: block; font-size: 1.45rem; letter-spacing: -.02em; background: var(--hero); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  @media (prefers-color-scheme: dark) { .stats strong { background: linear-gradient(90deg, #c9a7ff, #ffa86b); -webkit-background-clip: text; background-clip: text; } }
+  .stats strong { display: block; font-size: 1.45rem; letter-spacing: -.02em; color: var(--accent); }
   .stats span { color: var(--muted); font-size: .9rem; }
 
   /* WSLg comparison */
   .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
   .vs { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 1.3rem 1.4rem; }
-  .vs.ours { border: 2px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--hero) border-box; }
+  .vs.ours { border: 2px solid var(--accent); }
   .vs .how { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); }
   .vs.ours .how { color: var(--accent); }
   .vs h3 { font-size: 1.3rem; margin: .2rem 0 .6rem; }
@@ -118,8 +111,7 @@
 
   /* Features */
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: 1rem; }
-  /* The gradient fills the left corner-radius width of the border box; the card colour covers it except in the transparent left border, so the edge follows the rounded corners like .distro's. Wider, it shows through the anti-aliased right corners. */
-  .card { background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(#1a1440, #4a1f6e 45%, #b8432a 85%, #e8873a) border-box 0 0 / .8rem 100% no-repeat; border: 1px solid var(--line); border-left: 4px solid transparent; border-radius: .8rem; padding: 1.1rem 1.2rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: .8rem; padding: 1.1rem 1.2rem; }
   .card p { margin: 0; color: var(--muted); font-size: .95rem; }
 
   /* Flow */
