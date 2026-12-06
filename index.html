@@ -25,13 +25,13 @@
   @font-face { font-family: "Space Grotesk"; font-weight: 500 700; font-display: swap; src: url(fonts/space-grotesk-latin.woff2) format("woff2"); }
   :root {
     --bg: #f7f3e3; --fg: #0b2230; --muted: #4f5f66; --line: #e3d9b0;
-    --card: #fffdf4; --accent: #c62323; --code: #eee6c4; --tile: #efe7c8; --mark4: var(--hero);
+    --card: #efe7c8; --accent: #c62323; --code: #e5dbb4; --mark4: var(--hero);
     --hero: #003049; --red: #d62828; --orange: #f77f00; --gold: #fcbf49; --cream: #eae2b7;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #001a28; --fg: #eae2b7; --muted: #9db0b5; --line: #0f3a50;
-      --card: #00243a; --accent: #fcbf49; --code: #002d47; --tile: var(--card); --mark4: var(--cream);
+      --card: #00243a; --accent: #fcbf49; --code: #002d47; --mark4: var(--cream);
     }
   }
   * { box-sizing: border-box; }
@@ -81,7 +81,7 @@
 
   /* Distros */
   .distros { display: grid; gap: 1rem; }
-  .distro { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 1.3rem 1.4rem; display: grid; grid-template-columns: 1fr minmax(0, 27rem); gap: 1rem 1.75rem; align-items: center; }
+  .distro { background: var(--card); border-radius: .9rem; padding: 1.3rem 1.4rem; display: grid; grid-template-columns: 1fr minmax(0, 27rem); gap: 1rem 1.75rem; align-items: center; }
   .distro > div { display: flex; flex-direction: column; gap: .45rem; }
   .distro h3 { font-size: 1.4rem; margin: 0; display: flex; align-items: center; gap: .55rem; }
   .distro h3::before { content: ""; width: .8rem; height: .8rem; border-radius: 50%; background: var(--c); }
@@ -91,19 +91,19 @@
   .nixos { --c: #5277c3; }
   .ubuntu { --c: #e95420; }
   .arch { --c: #1793d1; }
-  .then { margin-top: 1rem; display: grid; grid-template-columns: 1fr minmax(0, 27rem); gap: 1rem 1.75rem; align-items: center; border: 1px dashed var(--line); border-radius: .9rem; padding: 1.3rem 1.4rem; }
+  .then { margin-top: 1rem; display: grid; grid-template-columns: 1fr minmax(0, 27rem); gap: 1rem 1.75rem; align-items: center; background: var(--card); border-radius: .9rem; padding: 1.3rem 1.4rem; }
   .then p { margin: 0; }
   .then p + p { margin-top: .6rem; color: var(--muted); font-size: .95rem; }
 
   /* Stats */
   .stats { list-style: none; padding: 0; margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
-  .stats li { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 1.1rem 1.2rem; text-align: center; }
+  .stats li { background: var(--card); border-radius: .9rem; padding: 1.1rem 1.2rem; text-align: center; }
   .stats strong { display: block; font-size: 1.45rem; letter-spacing: -.02em; color: var(--orange); }
   .stats span { color: var(--muted); font-size: .9rem; }
 
   /* WSLg comparison */
   .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
-  .vs { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 1.3rem 1.4rem; }
+  .vs { background: var(--card); border-radius: .9rem; padding: 1.3rem 1.4rem; }
   .vs.ours { border: 2px solid var(--accent); }
   .vs .how { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); }
   .vs.ours .how { color: var(--accent); }
@@ -115,7 +115,7 @@
   /* Features */
   /* 8 items fill 4, 2 or 1 columns evenly. */
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
-  .card { background: var(--tile); border-radius: .5rem; padding: 1.2rem 1.3rem 1.4rem; }
+  .card { background: var(--card); border-radius: .5rem; padding: 1.2rem 1.3rem 1.4rem; }
   .card h3::before { content: ""; display: block; width: 1.6rem; height: 4px; margin-bottom: .8rem; background: var(--mark); }
   .card:nth-child(4n+1) { --mark: var(--red); }
   .card:nth-child(4n+2) { --mark: var(--orange); }
@@ -126,7 +126,7 @@
 
   /* Flow */
   .flow { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
-  .flow li { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .5rem .9rem; font-weight: 600; }
+  .flow li { position: relative; background: var(--card); border-radius: .6rem; padding: .5rem .9rem; font-weight: 600; }
   .flow li small { display: block; color: var(--muted); font-size: .8rem; font-weight: 400; }
   .flow li + li::before { content: "→"; color: var(--accent); position: absolute; left: -1.45rem; top: 50%; transform: translateY(-50%); }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
