@@ -74,6 +74,13 @@
   .slides picture { flex: 0 0 100%; scroll-snap-align: start; }
   .shot img { width: 100%; height: auto; display: block; }
   .shot figcaption { font-size: .9rem; color: var(--muted); margin-top: .7rem; text-align: center; }
+  .stage { position: relative; }
+  .watch { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: clamp(3.5rem, 9vw, 5.5rem); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 48, 73, .85); color: var(--cream); }
+  .watch svg { width: 40%; translate: 8% 0; fill: currentColor; }
+  .watch:hover, .watch:focus-visible { background: var(--gold); color: var(--hero); }
+  .watch[hidden] { display: none; }
+  .slides { cursor: pointer; }
+  .stage video { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: .8rem; background: #000; }
   .controls { display: flex; justify-content: center; gap: .4rem; margin-top: 1rem; }
   .controls button { font: 600 .9rem "Space Grotesk", system-ui, sans-serif; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 2rem; height: 2rem; padding: 0 .9rem; cursor: pointer; }
   .controls .arrow { padding: 0; width: 2rem; }
@@ -166,22 +173,26 @@
 
 <div class="wrap">
   <figure class="shot" aria-label="Screenshots">
+    <div class="stage">
     <div class="slides" tabindex="0">
-      <picture data-caption="GNOME in its viewer window on Windows, showing Files and Settings.">
+      <picture data-caption="GNOME in its viewer window on Windows, showing Files and Settings." data-video="gnome" data-name="GNOME">
         <source srcset="screenshots/gnome-dark.avif" media="(prefers-color-scheme: dark)">
         <img src="screenshots/gnome-light.avif" width="1440" height="900"
              alt="The GNOME desktop in a window on Windows, showing Files and Settings.">
       </picture>
-      <picture data-caption="Plasma in its viewer window on Windows, showing Dolphin and System Settings.">
+      <picture data-caption="Plasma in its viewer window on Windows, showing Dolphin and System Settings." data-video="kde" data-name="Plasma">
         <source srcset="screenshots/kde-dark.avif" media="(prefers-color-scheme: dark)">
         <img src="screenshots/kde-light.avif" width="1440" height="900" loading="lazy"
              alt="The Plasma desktop in a window on Windows, showing Dolphin and System Settings.">
       </picture>
-      <picture data-caption="Hyprland in its viewer window on Windows, showing a terminal and Thunar.">
+      <picture data-caption="Hyprland in its viewer window on Windows, showing a terminal and Thunar." data-video="hyprland" data-name="Hyprland">
         <source srcset="screenshots/hyprland-dark.avif" media="(prefers-color-scheme: dark)">
         <img src="screenshots/hyprland-light.avif" width="1440" height="900" loading="lazy"
              alt="The Hyprland desktop in a window on Windows, showing a terminal and Thunar.">
       </picture>
+    </div>
+    <video controls autoplay muted loop playsinline hidden></video>
+    <a class="watch" href="videos/gnome-av1.mp4" data-play="gnome" aria-label="Watch GNOME in action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></a>
     </div>
     <div class="controls">
       <button type="button" class="arrow" data-step="-1" aria-label="Previous screenshot">‹</button>
@@ -328,19 +339,41 @@ ww-start-viewer</code></pre>
 <script>
   const shot = document.querySelector(".shot"), track = shot.querySelector(".slides");
   const slides = [...track.children], tabs = [...shot.querySelectorAll("[data-i]")];
+  const video = shot.querySelector("video"), watch = shot.querySelector(".watch");
   let cur = 0;
   const go = i => track.scrollTo({ left: (i + slides.length) % slides.length * track.clientWidth });
   track.addEventListener("scroll", () => {
     const i = Math.round(track.scrollLeft / track.clientWidth);
     if (i === cur) return;
     cur = i;
+    stop();
     tabs.forEach((t, j) => t.setAttribute("aria-pressed", j === cur));
-    shot.querySelector("figcaption").textContent = slides[cur].dataset.caption;
+    const s = slides[cur].dataset;
+    shot.querySelector("figcaption").textContent = s.caption;
+    watch.setAttribute("aria-label", `Watch ${s.name} in action`);
+    watch.dataset.play = s.video;
+    watch.href = `videos/${s.video}-av1.mp4`;
   });
   shot.querySelector(".controls").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (b) go(b.dataset.i ? +b.dataset.i : cur + +b.dataset.step);
   });
+
+  // Plays in place of the screenshot. AV1 first; Safari plays it only with a hardware decoder, so VP9 WebM is the fallback.
+  watch.addEventListener("click", e => {
+    e.preventDefault();
+    const n = watch.dataset.play;
+    video.innerHTML = `<source src="videos/${n}-av1.mp4" type='video/mp4; codecs="av01.0.09M.10"'>` +
+      `<source src="videos/${n}.webm" type='video/webm; codecs="vp9"'>`;
+    video.hidden = false; watch.hidden = true;
+    video.load();
+  });
+  track.addEventListener("click", () => watch.click());
+  function stop() {
+    if (video.hidden) return;
+    video.pause(); video.replaceChildren(); video.load();
+    video.hidden = true; watch.hidden = false;
+  }
 </script>
 
 </body>
