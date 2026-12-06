@@ -71,8 +71,16 @@
   .btn.ghost { color: #fff; border: 1px solid rgba(255,255,255,.5); }
 
   .shot { margin: -8.5rem auto 0; position: relative; z-index: 2; }
-  .shot img { width: 100%; height: auto; display: block; border-radius: .8rem; box-shadow: 0 25px 70px rgba(20,10,50,.35); }
+  .slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: .8rem; box-shadow: 0 25px 70px rgba(20,10,50,.35); }
+  .slides::-webkit-scrollbar { display: none; }
+  @media (prefers-reduced-motion: no-preference) { .slides { scroll-behavior: smooth; } }
+  .slides picture { flex: 0 0 100%; scroll-snap-align: start; }
+  .shot img { width: 100%; height: auto; display: block; }
   .shot figcaption { font-size: .9rem; color: var(--muted); margin-top: .7rem; text-align: center; }
+  .controls { display: flex; justify-content: center; gap: .4rem; margin-top: 1rem; }
+  .controls button { font: 600 .9rem "Space Grotesk", system-ui, sans-serif; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 2rem; height: 2rem; padding: 0 .9rem; cursor: pointer; }
+  .controls .arrow { padding: 0; width: 2rem; }
+  .controls button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 
   /* Distros */
   .distros { display: grid; gap: 1rem; }
@@ -130,6 +138,7 @@
     body { font-size: 16px; }
     .hero { padding: 3rem 0 6rem; }
     .shot { margin-top: -4.5rem; }
+    .controls .arrow { display: none; }
     .distro, .then, .cols, .compare, .stats { grid-template-columns: 1fr; }
     .distro, .then { padding: 1.1rem 1rem; }
     .distro pre, .then pre { font-size: .72rem; padding: .7rem .8rem; }
@@ -154,10 +163,32 @@
 </header>
 
 <div class="wrap">
-  <figure class="shot">
-    <img src="screenshot.avif" width="1440" height="900"
-         alt="The GNOME desktop in a window on Windows, showing Epiphany and SuperTuxKart.">
-    <figcaption>GNOME in its viewer window on Windows, showing Epiphany and SuperTuxKart.</figcaption>
+  <figure class="shot" aria-label="Screenshots">
+    <div class="slides" tabindex="0">
+      <picture data-caption="GNOME in its viewer window on Windows, showing Files and Settings.">
+        <source srcset="screenshots/gnome-dark.avif" media="(prefers-color-scheme: dark)">
+        <img src="screenshots/gnome-light.avif" width="1440" height="900"
+             alt="The GNOME desktop in a window on Windows, showing Files and Settings.">
+      </picture>
+      <picture data-caption="Plasma in its viewer window on Windows, showing Dolphin and System Settings.">
+        <source srcset="screenshots/kde-dark.avif" media="(prefers-color-scheme: dark)">
+        <img src="screenshots/kde-light.avif" width="1440" height="900" loading="lazy"
+             alt="The Plasma desktop in a window on Windows, showing Dolphin and System Settings.">
+      </picture>
+      <picture data-caption="Hyprland in its viewer window on Windows, showing a terminal and Thunar.">
+        <source srcset="screenshots/hyprland-dark.avif" media="(prefers-color-scheme: dark)">
+        <img src="screenshots/hyprland-light.avif" width="1440" height="900" loading="lazy"
+             alt="The Hyprland desktop in a window on Windows, showing a terminal and Thunar.">
+      </picture>
+    </div>
+    <div class="controls">
+      <button type="button" class="arrow" data-step="-1" aria-label="Previous screenshot">‹</button>
+      <button type="button" data-i="0" aria-pressed="true">GNOME</button>
+      <button type="button" data-i="1" aria-pressed="false">Plasma</button>
+      <button type="button" data-i="2" aria-pressed="false">Hyprland</button>
+      <button type="button" class="arrow" data-step="1" aria-label="Next screenshot">›</button>
+    </div>
+    <figcaption aria-live="polite">GNOME in its viewer window on Windows, showing Files and Settings.</figcaption>
   </figure>
 
   <ul class="stats">
@@ -291,6 +322,24 @@ ww-start-viewer</code></pre>
     <p>Weaselway is MIT licensed. AI was used heavily to build it. It exists because its author wanted GNOME on a Windows machine.</p>
   </div>
 </footer>
+
+<script>
+  const shot = document.querySelector(".shot"), track = shot.querySelector(".slides");
+  const slides = [...track.children], tabs = [...shot.querySelectorAll("[data-i]")];
+  let cur = 0;
+  const go = i => track.scrollTo({ left: (i + slides.length) % slides.length * track.clientWidth });
+  track.addEventListener("scroll", () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    if (i === cur) return;
+    cur = i;
+    tabs.forEach((t, j) => t.setAttribute("aria-pressed", j === cur));
+    shot.querySelector("figcaption").textContent = slides[cur].dataset.caption;
+  });
+  shot.querySelector(".controls").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (b) go(b.dataset.i ? +b.dataset.i : cur + +b.dataset.step);
+  });
+</script>
 
 </body>
 </html>
