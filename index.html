@@ -97,6 +97,7 @@
   .distro pre { font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   .nixos { --c: #5277c3; }
   .ubuntu { --c: #e95420; }
+  .fedora { --c: #51a2da; }
   .arch { --c: #1793d1; }
   .then { margin-top: 1rem; display: grid; grid-template-columns: 1fr minmax(0, 27rem); gap: 1rem 1.75rem; align-items: center; background: var(--card); border-radius: .9rem; padding: 1.3rem 1.4rem; }
   .then p { margin: 0; }
@@ -164,7 +165,7 @@
     <h1>Weaselway</h1>
     <p class="lead">A Linux desktop on WSL2, rendered on your GPU and shown in a window on Windows.</p>
     <p class="sub">Work in GNOME, Plasma or another Wayland desktop on a Windows laptop, on up to four monitors. It runs inside WSL2, feels as fast as a local desktop, and is fully open source.</p>
-    <ul class="chips"><li>NixOS</li><li>Ubuntu</li><li>Arch Linux</li><li>CachyOS</li></ul>
+    <ul class="chips"><li>NixOS</li><li>Ubuntu</li><li>Fedora</li><li>Arch Linux</li><li>CachyOS</li></ul>
     <div class="buttons">
       <a class="btn primary" href="#install">Get started</a>
       <a class="btn ghost" href="https://github.com/weaselway/weaselway" target="_blank">Source on GitHub</a>
@@ -276,6 +277,16 @@ wsl -d Weaselway</code></pre>
           <h3>Ubuntu 26.04</h3>
           <span class="how">Install script</span>
           <p>The script adds weaselway to the GNOME, Plasma or Hyprland packages from Ubuntu. It compiles Mesa and the compositor on your machine, which leaves you time for a coffee.</p>
+        </div>
+<pre><code>git clone https://github.com/weaselway/weaselway
+cd weaselway
+./distro/install.py</code></pre>
+      </div>
+      <div class="distro fedora">
+        <div>
+          <h3>Fedora 45</h3>
+          <span class="how">Install script</span>
+          <p>The script adds weaselway to the GNOME or Plasma packages from Fedora. It compiles Mesa and the compositor on your machine, which leaves you time for a coffee. Fedora's WSL image needs <a href="https://github.com/weaselway/weaselway/blob/main/distro/README.md#1-install-the-distro" target="_blank">a user and sudo</a> first.</p>
         </div>
 <pre><code>git clone https://github.com/weaselway/weaselway
 cd weaselway
