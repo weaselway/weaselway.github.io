@@ -130,7 +130,7 @@
   .card:nth-child(4n+3) { --mark: var(--gold); }
   .card:nth-child(4n) { --mark: var(--mark4); }
   @media (max-width: 60rem) { .grid { grid-template-columns: repeat(2, 1fr); } }
-  a.card { display: flex; flex-direction: column; text-decoration: none; color: inherit; border: 1px solid var(--line); transition: transform .15s, border-color .15s, box-shadow .15s; }
+  a.card { display: flex; flex-direction: column; text-decoration: none; color: inherit; border: 1px solid transparent; transition: transform .15s, border-color .15s, box-shadow .15s; }
   a.card::after { content: "Open ↗"; margin-top: auto; padding-top: .9rem; color: var(--accent); font-weight: 600; font-size: .9rem; }
   a.card:hover, a.card:focus-visible { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
   a.card:hover h3 { color: var(--accent); }
