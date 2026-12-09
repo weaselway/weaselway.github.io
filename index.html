@@ -130,6 +130,15 @@
   .card:nth-child(4n+3) { --mark: var(--gold); }
   .card:nth-child(4n) { --mark: var(--mark4); }
   @media (max-width: 60rem) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  a.card { display: block; text-decoration: none; color: inherit; }
+  a.card:hover h3 { color: var(--accent); }
+
+  /* Help */
+  .faq { margin-top: 2.5rem; }
+  .faq details { border-top: 1px solid var(--line); padding: .8rem 0; }
+  .faq details:last-child { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq details p { margin: .6rem 0 0; color: var(--muted); }
   .card p { margin: 0; color: var(--muted); font-size: .95rem; }
 
   /* Flow */
@@ -334,6 +343,49 @@ ww-start-viewer</code></pre>
       </div>
     </div>
   </section>
+
+  <section id="help">
+    <h2>Help</h2>
+    <p class="intro">Where to look when something does not work, or when you want more out of the viewer.</p>
+    <div class="grid">
+      <a class="card" href="https://github.com/weaselway/weaselway/blob/main/docs/VIEWER.md" target="_blank"><h3>Viewer options and hotkeys</h3><p>Fullscreen, several monitors, mouse capture for games, touchpad modes and all hotkeys.</p></a>
+      <a class="card" href="https://github.com/weaselway/weaselway#troubleshooting" target="_blank"><h3>Troubleshooting</h3><p>What to check when the window stays empty, the session does not start or there is no sound.</p></a>
+      <a class="card" href="https://github.com/weaselway/weaselway/issues/new?template=bug_report.yml" target="_blank"><h3>Report a bug</h3><p>Open an issue on GitHub. A form asks for the details that help to find the cause.</p></a>
+      <a class="card" href="https://discord.gg/6HG8ac8XWZ" target="_blank"><h3>Ask on Discord</h3><p>Questions, ideas and help from other users.</p></a>
+    </div>
+
+    <div class="faq">
+      <h3>Common questions</h3>
+      <details>
+        <summary>The viewer window stays empty.</summary>
+        <p>The window stays empty while no desktop session runs. Start one with <code>ww-start-session</code>, then open the viewer again. If that does not help, <code>journalctl --user -u weaselwayd</code> shows what the daemon waits for. Also check that <code>%USERPROFILE%\.wslconfig</code> does not contain <code>guiApplications=false</code>: weaselway needs WSLg's shared memory.</p>
+      </details>
+      <details>
+        <summary>Nothing starts after <code>wsl --update</code>.</summary>
+        <p>The update probably installed a WSL kernel that no release supports yet. The dxgdrm module is built for each kernel separately, so it is missing until a release adds the new one. Compare <code>uname -r</code> with the kernels listed under <a href="https://github.com/weaselway/weaselway#requirements" target="_blank">Requirements</a>, and hold off on <code>wsl --update</code> until the new kernel is listed there.</p>
+      </details>
+      <details>
+        <summary>The desktop looks smaller than Windows apps.</summary>
+        <p>The viewer does not take over the scale of the Windows display, so it shows the desktop in physical pixels. Set the scale in the Linux desktop's display settings, per monitor if your Windows monitors use different scales.</p>
+      </details>
+      <details>
+        <summary>The mouse stops at the edge of the screen in games.</summary>
+        <p>Start the viewer with <code>ww-start-viewer /mouse:relative</code>. It then captures the mouse and sends its motion as it is. Right Shift+Right Ctrl+G releases the mouse and captures it again.</p>
+      </details>
+      <details>
+        <summary>Windows reacts to my three-finger swipes too.</summary>
+        <p>Run <code>ww-disable-touchpad-gestures</code> in the distro. After asking, it turns off Windows' own three- and four-finger gestures for your user. Turn them back on in Settings &gt; Bluetooth &amp; devices &gt; Touchpad.</p>
+      </details>
+      <details>
+        <summary>How do I start the desktop with a double click?</summary>
+        <p>Run <code>ww-install-viewer-link</code> in the distro. It puts a shortcut named "Weaselway" on the Windows desktop that starts the distro, the session and the viewer.</p>
+      </details>
+      <details>
+        <summary>How do I update?</summary>
+        <p>On the NixOS image, run <code>sudo nix flake update --flake /etc/nixos</code>, then <code>sudo nixos-rebuild switch</code>, and restart the session. On Ubuntu, Fedora and Arch, pull the repository and run the install script again, as described in <a href="https://github.com/weaselway/weaselway/blob/main/distro/README.md#updating" target="_blank">distro/README.md</a>.</p>
+      </details>
+    </div>
+  </section>
 </div>
 
 <footer>
@@ -341,6 +393,7 @@ ww-start-viewer</code></pre>
     <nav>
       <a href="https://github.com/weaselway/weaselway#readme" target="_blank">README</a>
       <a href="https://github.com/weaselway/weaselway/blob/main/CHANGELOG.md" target="_blank">Changelog</a>
+      <a href="#help">Help</a>
       <a href="https://github.com/weaselway/weaselway/issues" target="_blank">Issues</a>
       <a href="https://discord.gg/6HG8ac8XWZ" target="_blank">Discord</a>
     </nav>
