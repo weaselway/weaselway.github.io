@@ -32,9 +32,10 @@ code { font: .86em var(--mono); background: var(--code); padding: .1em .35em; bo
 pre { background: var(--code); border-radius: .5rem; padding: .9rem 1.1rem; overflow-x: auto; margin: 0 0 1.15rem; line-height: 1.5; }
 pre code { background: none; padding: 0; font-size: .85em; }
 
-.top { padding: 5rem 0 2rem; background: var(--hero); color: var(--cream); position: relative; }
+/* The title starts where the website's does: 4.5rem down, 3rem on small screens. */
+.top { padding: 4.5rem 0 2rem; background: var(--hero); color: var(--cream); position: relative; }
 .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: linear-gradient(90deg, var(--red) 0 33.3%, var(--orange) 0 66.6%, var(--gold) 0); }
-.kicker { font-family: var(--head); color: rgba(234,226,183,.8); font-size: .95rem; margin-bottom: .6rem; }
+.kicker { font-family: var(--head); color: rgba(234,226,183,.8); font-size: .95rem; margin: 1.4rem 0 .6rem; }
 .kicker a { color: inherit; }
 h1 { font-size: clamp(2.1rem, 6vw, 3.1rem); margin: 0 0 1rem; color: var(--gold); }
 .dek { font-size: 1.15rem; color: rgba(234,226,183,.8); }
@@ -94,6 +95,7 @@ aside.qa .q { font-family: var(--head); font-weight: 600; color: var(--blue); ma
   border: 2px solid var(--accent); border-radius: .22rem; background: var(--card);
   box-shadow: inset -.35rem -.3rem 0 -.12rem var(--orange);
 }
+@media (max-width: 44rem) { .top { padding-top: 3rem; } }
 @media (max-width: 640px) {
   .rb-stop span { display: none; }
   .rb-stop.here span { display: block; }
