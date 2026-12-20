@@ -341,7 +341,7 @@ ww-start-viewer</code></pre>
       </div>
       <div>
         <p>The viewer is FreeRDP built for Windows. When it starts, it shares GPU textures with WSL. Each time the compositor shows a new frame on a virtual display, the weaselwayd daemon draws it into one of these textures, and the viewer puts it on the screen.</p>
-        <p>If the textures cannot be shared, weaselwayd sends the frames through the shared memory that WSL sets up for WSLg. Keyboard, mouse, touchpad and audio go over the RDP connection between the viewer and WSL. The <a href="https://github.com/weaselway/weaselway/blob/main/ARCHITECTURE.md" target="_blank">architecture overview</a> has the details.</p>
+        <p>If the textures cannot be shared, weaselwayd sends the frames through the shared memory that WSL sets up for WSLg. Keyboard, mouse, touchpad and audio go over the RDP connection between the viewer and WSL. The article <a href="how/">How a Linux desktop gets out of WSL without leaving the GPU</a> follows one frame through every part, and the <a href="https://github.com/weaselway/weaselway/blob/main/ARCHITECTURE.md" target="_blank">architecture overview</a> has the technical details.</p>
       </div>
     </div>
   </section>
