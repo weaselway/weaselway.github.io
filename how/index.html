@@ -48,7 +48,7 @@
   <figcaption>GNOME in a window on Windows 11. Task Manager runs on the left, Chromium on GNOME runs a WebGL jellyfish demo at 120 frames per second, and the GNOME settings panel shows the virtual monitor: 1536 × 960 at 120 Hz.</figcaption>
 </figure>
 
-<p>weaselway runs a whole Linux desktop (GNOME, KDE Plasma, Hyprland, sway, niri and others) inside WSL2, the Linux virtual machine that comes with Windows, and shows it in a window on Windows. The desktop draws on the machine's own GPU.</p>
+<p>weaselway runs a Linux desktop (GNOME, KDE Plasma, Hyprland, sway, niri and others) inside WSL2, the Linux virtual machine that comes with Windows, and shows it in a window on Windows. The desktop draws on the machine's own GPU.</p>
 
 <p>WSL can already show Linux apps. WSLg, the part of WSL that does this, gives every Linux app its own window on the Windows desktop. That works well for a terminal or an editor, but you get the apps without the desktop around them: the panel, the workspaces, the overview.</p>
 
@@ -68,7 +68,7 @@
 
 <h2 id="route">The route of a frame</h2>
 
-<p>I built weaselway, and in this article I follow one frame from the desktop to the Windows screen and explain what each stop on the way needed. Here is the whole route:</p>
+<p>I built weaselway. In this article I follow one frame from the desktop to the Windows screen and explain what each stop on the way needed.</p>
 
 <figure class="wide">
   <canvas id="fig-route" data-w="960" data-h="330" aria-label="The route of a frame: Linux app, compositor, dxgdrm, weaselwayd, then across to the viewer on Windows and onto the screen."></canvas>
@@ -84,7 +84,7 @@
 
 <h2 id="monitor">A virtual monitor</h2>
 
-<p>Inside WSL, Linux has no screen. There is no display device in <code>/dev/dri</code>, so a compositor that wants to drive a monitor has nothing to open. WSLg sidesteps that: it runs its own custom compositor, Weston, which sends its windows to Windows over Remote Desktop and never drives a monitor.</p>
+<p>Inside WSL, Linux has no screen. There is no display device in <code>/dev/dri</code>, so a compositor that wants to drive a monitor has nothing to open. WSLg sidesteps that. It runs its own custom compositor, Weston, which sends its windows to Windows over Remote Desktop and never drives a monitor.</p>
 
 <p>Every compositor already knows how to drive a real monitor, though. On Linux, compositors do that through KMS (kernel mode setting, the kernel's interface for displays). The compositor opens a device in <code>/dev/dri</code>, finds a connector with a monitor on it, reads the monitor's EDID (the data block in which a monitor lists its sizes and refresh rates), picks a mode, and flips finished frames onto the screen.</p>
 
@@ -96,7 +96,7 @@
   <div class="controls"><button data-replay="fig-monitor">Replay</button></div>
 </figure>
 
-<p>To the compositor this looks like ordinary hardware: it picks a resolution and starts flipping frames, and nothing in its code checks for a cable. That is why GNOME, Plasma, Hyprland, sway and niri all run on their normal KMS code. weaselway carries a few small patches for some of them, for performance or to fix bugs, and none of those patches teach them about Windows.</p>
+<p>To the compositor this looks like ordinary hardware. It picks a resolution and starts flipping frames, and nothing in its code checks for a cable. That is why GNOME, Plasma, Hyprland, sway and niri all run on their normal KMS code. weaselway carries a few small patches for some of them, for performance or to fix bugs, and none of those patches teach them about Windows.</p>
 
 <p>A real monitor reads the whole picture 120 times a second, whether anything changed or not. weaselway does not have to. With every frame, the compositor tells the kernel which rectangles changed (KMS calls them damage clips), and everything after dxgdrm touches only those. When the clock in the panel ticks, a few thousand pixels change out of the eight million on a 4K screen.</p>
 
@@ -114,7 +114,7 @@
 
 <p>The compositor now has a monitor to draw for. Next it needs a GPU to draw with. WSL2 is a virtual machine, but its GPU is not emulated. Windows passes a device into the VM, <code>/dev/dxg</code>. Behind it sits dxgkrnl, which comes in two halves: a driver in WSL's Linux kernel, and the graphics kernel of Windows. The Linux half forwards the VM's GPU calls over VMBus (the channel Hyper-V uses between a host and its VMs), and the Windows half schedules them on the real GPU next to everything Windows itself draws. At the bottom of that stack, the graphics driver speaks Direct3D 12.</p>
 
-<p>Linux apps do not speak Direct3D 12. They speak OpenGL and Vulkan. Mesa, the open-source graphics stack that every Linux distro ships, has two drivers that translate: d3d12 runs OpenGL on Direct3D 12, and dzn, also called Dozen, does the same for Vulkan.</p>
+<p>Linux apps use OpenGL and Vulkan instead. Mesa, the open-source graphics stack that every Linux distro comes with, has two drivers that translate: d3d12 runs OpenGL on Direct3D 12, and dzn, also called Dozen, does the same for Vulkan.</p>
 
 <figure class="wide">
   <canvas id="fig-stack" data-w="960" data-h="560" aria-label="Zoom from the recording into a single pixel, which becomes the frame card and travels down the graphics stack from the Linux app to the GPU."></canvas>
@@ -126,7 +126,7 @@
 
 <p>A desktop frame is put together from the windows of many apps, and each app draws its window in its own process. On Linux, the app renders into a GPU buffer and hands it to the compositor as a dma-buf, a file descriptor that stands for the GPU memory. The descriptor travels over the Wayland socket, and the compositor reads the buffer where the app left it. Nothing is copied.</p>
 
-<p>Mesa offers dma-bufs only on a DRM device. DRM is the kernel's Direct Rendering Manager, and its devices are the GPU files in <code>/dev/dri</code>. WSL has none: the GPU is reached through <code>/dev/dxg</code>. Without a DRM device, upstream Mesa puts d3d12 in the same class as its CPU renderers, which it calls software drivers. d3d12 still renders on the GPU, but every driver in that class presents through <code>wl_shm</code>, Wayland's shared-memory buffers. Every frame of every window is copied from the GPU into system memory, and the compositor uploads it to the GPU again. That is WSLg's copy once more, one step earlier and once per window.</p>
+<p>Mesa offers dma-bufs only on a DRM device. DRM is the kernel's Direct Rendering Manager, and its devices are the GPU files in <code>/dev/dri</code>. WSL has none, because the GPU is reached through <code>/dev/dxg</code>. Without a DRM device, upstream Mesa puts d3d12 in the same class as its CPU renderers, which it calls software drivers. d3d12 still renders on the GPU, but every driver in that class presents through <code>wl_shm</code>, Wayland's shared-memory buffers. Every frame of every window is copied from the GPU into system memory, and the compositor uploads it to the GPU again. That is WSLg's copy once more, one step earlier and once per window.</p>
 
 <p>Upstream dzn, the Vulkan driver, reports itself as a software device, so every Vulkan window goes through <code>wl_shm</code> too. Some apps refuse the setup altogether: Chromium looks for a render node and gives up on <code>/dev/dxg</code>, and Firefox turns GPU acceleration off when it finds no DRM device.</p>
 
@@ -174,7 +174,7 @@
 
 <h2 id="vail">VAIL and its access check</h2>
 
-<p>The Windows half of dxgkrnl has a part for exactly this, called VAIL (Virtualized Application Integrated Locally). It passes GPU objects between Windows and a VM, for things like Windows Sandbox. A Linux process asks dxgkrnl to share a buffer with the host, and a Windows process picks it up. Before it may, the Windows process has to register by calling <code>D3DKMTRegisterVailProcess</code>.</p>
+<p>The Windows half of dxgkrnl has a part for this, called VAIL (Virtualized Application Integrated Locally). It passes GPU objects between Windows and a VM, for things like Windows Sandbox. A Linux process asks dxgkrnl to share a buffer with the host, and a Windows process picks it up. Before it may, the Windows process has to register by calling <code>D3DKMTRegisterVailProcess</code>.</p>
 
 <p>I called it as my own user, as an elevated administrator, and with a token identical to that of <code>msrdc.exe</code>, WSLg's Remote Desktop client. Each call was refused with access denied.</p>
 
@@ -186,7 +186,7 @@
 
 <p>VAIL also works in the other direction. In the same disassembly I found that <code>D3DKMTDuplicateHandle</code> can send a texture from Windows into a VM, and that this path has no access check at all. The call needs only the VM's ID, which is on <code>wslhost.exe</code>'s command line.</p>
 
-<p>I tried it: the viewer made a texture and asked dxgkrnl to send it into the WSL VM. The call hung for five seconds and then failed. In the VM, dmesg had one new line: <code>unexpected host message</code>. dxgkrnl had packed the texture into a message on VMBus, and the dxgkrnl driver in WSL's kernel received it, did not know what to do with it, and dropped it. Windows waited for an answer that never came.</p>
+<p>I tried it. The viewer made a texture and asked dxgkrnl to send it into the WSL VM. The call hung for five seconds and then failed. In the VM, dmesg had one new line: <code>unexpected host message</code>. dxgkrnl had packed the texture into a message on VMBus, and the dxgkrnl driver in WSL's kernel received it, did not know what to do with it, and dropped it, so Windows never got its answer.</p>
 
 <p>dxgdrm catches the message before it is dropped. It uses kprobes, hooks that a kernel module can attach to almost any kernel function, and puts them on the two VMBus functions that hand the dxgkrnl driver its packets. When this message passes, dxgdrm takes it, builds the shared texture from it, and answers Windows with a random 64-bit token, well within the five seconds. Windows returns the token to the viewer as the result of its call, and the viewer passes it to weaselwayd over its Remote Desktop connection. weaselwayd then trades that token with dxgdrm for a file descriptor, and the texture opens in Linux like any other GPU buffer.</p>
 
@@ -199,8 +199,6 @@
   </div>
 </figure>
 
-<p>The whole exchange needs no administrator rights, and nothing gets installed on Windows.</p>
-
 <aside class="qa">
   <p class="q">Isn't hooking kernel functions fragile?</p>
   <p>It ties dxgdrm to WSL's kernel. Each kernel release needs its own dxgdrm build, and on a kernel without one, the desktop does not start at all. New kernels show up in WSL's pre-releases first, and weaselway builds dxgdrm for them before a WSL update brings them to everyone.</p>
@@ -212,15 +210,15 @@
 
 <p>On the older laptop, the 6 ms readback is gone. weaselwayd only starts a copy on the GPU and goes on with its work, and the viewer spends 0.07 ms of CPU time per frame. Where the copies took about 30% of the CPU, the shared textures take less than one percent. The same holds on a recent laptop with a 4K screen: the desktop runs at 120 Hz there with the CPU close to idle.</p>
 
-<p>Laptops with a second GPU next to the integrated one work too. If the desktop renders on one GPU and the window lives on the other, the viewer copies each frame across through system memory. Only those machines pay for that copy.</p>
+<p>Laptops with a second GPU next to the integrated one work too. If the desktop renders on one GPU and the window lives on the other, the viewer copies each frame across through system memory, which costs CPU time on those machines only.</p>
 
 <h2 id="timing">Frame timing</h2>
 
-<p>A real monitor refreshes on a fixed beat. Between two refreshes there is a short pause, the vblank, and that is when a new picture can be swapped in. Compositors time their drawing to it: they start a frame shortly before the next vblank, so the picture is fresh and still ready in time.</p>
+<p>A real monitor refreshes on a fixed beat. Between two refreshes there is a short pause, the vblank, and that is when a new picture can be swapped in. Compositors time their drawing to it. They start a frame shortly before the next vblank, so the picture is fresh and still ready in time.</p>
 
 <p>A virtual monitor has no beat of its own, and making one up goes wrong. If dxgdrm ticked at its own idea of 120 Hz, its frames would drift against the refreshes of the real monitor. Some frames would arrive in time, others would miss their refresh by a fraction of a millisecond and wait a whole refresh period. You see that as stutter, even when every frame is fast.</p>
 
-<p>So the virtual monitor takes its beat from Windows. The viewer reports the refresh rate of the monitor its window is on. That number can be off by about one part in 10,000, which sounds harmless: at 120 Hz it is 0.8 µs per frame. But it adds up, and after about 80 seconds the two clocks are a whole frame apart. To correct that, the viewer measures the real refresh period over 10 seconds, and dxgdrm runs its vblank at that rate.</p>
+<p>So the virtual monitor takes its beat from Windows. The viewer reports the refresh rate of the monitor its window is on. That number can be off by about one part in 10,000. At 120 Hz that is 0.8 µs per frame, and after about 80 seconds the two clocks are a whole frame apart. To correct that, the viewer measures the real refresh period over 10 seconds, and dxgdrm runs its vblank at that rate.</p>
 
 <p>The right rate still leaves the phase, the moment at which each beat falls: two beats can have the same tempo and still fall at different times. The viewer also reports how early each frame was ready before its monitor's vblank, and weaselwayd shifts dxgdrm's vblank to keep that at about 3 ms.</p>
 
@@ -245,7 +243,7 @@
 
 <p>The desktop can also render in HDR. The viewer reads the HDR state of the Windows monitor its window is on. While Windows has HDR on there, the virtual monitor's EDID says that it can show HDR. Plasma, GNOME and Hyprland then offer their HDR switch, as on a real HDR monitor.</p>
 
-<p>In HDR, frames reach Windows with 10 bits per colour channel, through the 10-bit textures from earlier. The desktop also follows the laptop's brightness: change it in Windows, and the desktop gets the new peak brightness. Firefox plays HDR video from YouTube once its HDR setting is on.</p>
+<p>In HDR, frames reach Windows with 10 bits per colour channel, through the 10-bit textures from earlier. The desktop also follows the laptop's brightness. When you change it in Windows, the desktop gets the new peak brightness. Firefox plays HDR video from YouTube once its HDR setting is on.</p>
 
 <figure class="wide">
   <canvas id="fig-desktops" data-w="960" data-h="600" aria-label="The four recorded desktops, GNOME, KDE Plasma, Hyprland and niri, cut to a beat and then shown side by side."></canvas>
@@ -259,7 +257,7 @@
 
 <p>Other USB devices cross over the same way, and weaselway attaches listed devices again when they are plugged back in. usbipd-win is the only part that needs administrator rights, once per device. It is not part of weaselway.</p>
 
-<p>With that fixed, weaselway works as my everyday desktop for development work, video calls in Microsoft Teams included. I use it in full screen every day. The only thing I see of Windows is the lock screen.</p>
+<p>With that fixed, weaselway works as my everyday desktop for development work, video calls in Microsoft Teams included. I use it in full screen. The only thing I see of Windows is the lock screen.</p>
 
 <h2 id="try">Trying it</h2>
 
