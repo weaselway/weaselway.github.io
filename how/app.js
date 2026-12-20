@@ -2,8 +2,21 @@
 // All figures of the article. Each canvas has a fixed logical size (data-w, data-h);
 // drawing code works in those units and the canvas scales to its CSS width.
 
-const C = { bg: '#001a28', bg2: '#00243a', card: '#002d47', line: '#0f3a50', fg: '#eae2b7', muted: '#9db0b5',
-  red: '#d62828', orange: '#f77f00', gold: '#fcbf49', green: '#3ccf91', blue: '#5aa9e6', win: '#1f6feb' };
+// Two palettes that follow the page's colour scheme, like style.css. Figures redraw every frame,
+// so a switch shows up at once. Colours used with an alpha suffix (C.win + '99') must stay #rrggbb.
+const DARK = { bg: '#001a28', bg2: '#00243a', card: '#002d47', line: '#0f3a50', fg: '#eae2b7', muted: '#9db0b5',
+  red: '#d62828', orange: '#f77f00', gold: '#fcbf49', green: '#3ccf91', blue: '#5aa9e6', win: '#1f6feb',
+  hi: '#0b3d5c', past: '#3d6a80', greenBg: '#0d3b2c', pipe: '#012a40', shade: '0,36,58',
+  scrim: 'rgba(0,26,40,.88)', sweep: 'rgba(234,226,183,.08)', shadow: 'rgba(0,0,0,.5)' };
+const LIGHT = { bg: '#f7f3e3', bg2: '#efe7c8', card: '#fffaeb', line: '#c9ba86', fg: '#0b2230', muted: '#4f5f66',
+  red: '#c62323', orange: '#d96a00', gold: '#b07400', green: '#16875a', blue: '#2b78b8', win: '#1f6feb',
+  hi: '#fff1cc', past: '#a99a68', greenBg: '#dcf1e4', pipe: '#e6dcb8', shade: '239,231,200',
+  scrim: 'rgba(247,243,227,.9)', sweep: 'rgba(11,34,48,.08)', shadow: 'rgba(0,0,0,.18)' };
+const C = {};
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+const applyScheme = () => Object.assign(C, darkScheme.matches ? DARK : LIGHT);
+applyScheme();
+darkScheme.addEventListener('change', applyScheme);
 const HEAD = '"Space Grotesk", system-ui, sans-serif';
 const BODY = 'Inter, system-ui, sans-serif';
 const MONO = 'ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace';
@@ -62,7 +75,7 @@ function frameCard(ctx, cx, cy, s, o = {}) {
   const w = s, h = s * 0.72, r = s * 0.12;
   ctx.save();
   ctx.globalAlpha *= o.alpha ?? 1;
-  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 14;
+  ctx.shadowColor = C.shadow; ctx.shadowBlur = 14;
   box(ctx, cx - w / 2, cy - h / 2, w, h, { r, fill: C.card });
   ctx.shadowBlur = 0;
   ctx.save(); rr(ctx, cx - w / 2, cy - h / 2, w, h, r); ctx.clip();
@@ -194,7 +207,7 @@ const WIN = { x: 376, y: 104, w: 1536, h: 960 };
 
     stops.forEach((s, i) => {
       const on = i === active, hov = i === f.hover;
-      box(ctx, s.x, 110, s.w, 60, { r: 10, fill: on ? '#0b3d5c' : C.card, stroke: on ? C.gold : hov ? C.muted : C.line, lw: on ? 2.5 : 2 });
+      box(ctx, s.x, 110, s.w, 60, { r: 10, fill: on ? C.hi : C.card, stroke: on ? C.gold : hov ? C.muted : C.line, lw: on ? 2.5 : 2 });
       txt(ctx, s.label, s.x + s.w / 2, 140, { size: 16, weight: 700 });
       txt(ctx, s.sub, s.x + s.w / 2, 190, { size: 12.5, color: on ? C.fg : C.muted, weight: 500, font: BODY });
     });
@@ -449,7 +462,7 @@ function drawCursor(ctx, x, y, s) {
     refreshes += Math.min(dt, 0.1) * 120;
     if (frameRects.length) {
       sent++;
-      counter.animate([{ color: '#fcbf49' }, { color: '#9db0b5' }], { duration: 400 });
+      counter.animate([{ color: C.gold }, { color: C.muted }], { duration: 400 });
     }
     counter.textContent = `frames sent: ${sent} of ${Math.floor(refreshes)} refreshes`;
     if (frameRects.length && t - readoutAt > 0.12) {
@@ -534,7 +547,7 @@ function drawCursor(ctx, x, y, s) {
       // isolate the centre pixel, then turn it into the card
       const iso = seg(tt, 4.3, 5.0);
       if (iso > 0) {
-        ctx.fillStyle = `rgba(0,36,58,${0.92 * iso})`;
+        ctx.fillStyle = `rgba(${C.shade},${0.92 * iso})`;
         const s = k0 * 64;
         ctx.beginPath(); ctx.rect(0, 0, 960, 560); ctx.rect(480 + s / 2, 280 - s / 2, -s, s); ctx.fill('evenodd');
         box(ctx, 480 - s / 2, 280 - s / 2, s, s, { r: 2, stroke: C.gold, lw: 3 * iso });
@@ -542,7 +555,7 @@ function drawCursor(ctx, x, y, s) {
       }
       const fly = eio(seg(tt, 5.3, 6.2));
       if (fly > 0) {
-        ctx.fillStyle = `rgba(0,36,58,${fly})`; ctx.fillRect(0, 0, 960, 560);
+        ctx.fillStyle = `rgba(${C.shade},${fly})`; ctx.fillRect(0, 0, 960, 560);
         frameCard(ctx, lerp(480, LANE, fly), lerp(280, by(0) + 26, fly), lerp(32, 46, fly), { alpha: fly });
       }
       if (tt < 5.3) return;
@@ -570,7 +583,7 @@ function drawCursor(ctx, x, y, s) {
       if (p <= 0) return;
       ctx.globalAlpha = Math.min(1, p);
       const y = by(i), on = i === at && tt > t0 - 0.2, past = tt > t0 && i <= prog;
-      box(ctx, 60, y, 580, 52, { r: 10, fill: i === 5 ? '#123a2c' : C.card, stroke: on ? C.gold : past ? '#3d6a80' : C.line, lw: on ? 2.5 : 2 });
+      box(ctx, 60, y, 580, 52, { r: 10, fill: i === 5 ? C.greenBg : C.card, stroke: on ? C.gold : past ? C.past : C.line, lw: on ? 2.5 : 2 });
       txt(ctx, a, 80, y + 26, { size: 18, weight: 700, align: 'left' });
       txt(ctx, b, 620, y + 26, { size: 13.5, weight: 500, align: 'right', color: C.muted, font: BODY });
       if (i === 1) pill(ctx, '150+ fixes', 340, y + 26, { size: 12, fill: C.bg, stroke: C.gold, color: C.gold });
@@ -635,7 +648,7 @@ figure('fig-dmabuf', (ctx, t) => {
   ctx.beginPath(); ctx.moveTo(200, 378); ctx.lineTo(770, 378); ctx.stroke(); ctx.setLineDash([]);
   lab('Wayland', 480, 402);
   const q = eio(seg(tt, 0.8, 2.0));
-  if (tt > 0.7 && tt < 2.2) pill(ctx, 'dma-buf fd + fence', lerp(260, 700, q), 378, { size: 12, font: MONO, weight: 500, fill: '#0d3b2c', stroke: C.green, color: C.green, pad: 9 });
+  if (tt > 0.7 && tt < 2.2) pill(ctx, 'dma-buf fd + fence', lerp(260, 700, q), 378, { size: 12, font: MONO, weight: 500, fill: C.greenBg, stroke: C.green, color: C.green, pad: 9 });
 });
 
 // ---------------------------------------------------------------- the CPU copy
@@ -749,7 +762,7 @@ figure('fig-dmabuf', (ctx, t) => {
     txt(ctx, 'weaselwayd', 600, 322, { size: 15, weight: 700 });
 
     // pipe
-    box(ctx, X0, PY - 20, X1 - X0, 40, { r: 6, fill: '#012a40', stroke: C.line });
+    box(ctx, X0, PY - 20, X1 - X0, 40, { r: 6, fill: C.pipe, stroke: C.line });
     txt(ctx, 'VMBus', 300, PY + 38, { size: 13, color: C.muted, align: 'left' });
 
     // ordinary traffic
@@ -810,7 +823,7 @@ figure('fig-dmabuf', (ctx, t) => {
     }
     if (on && st > reach + 0.5) {
       const back = (st - reach - 0.5) * REPLY, rx = HOOK - back;
-      if (rx > X0 + 10) pill(ctx, 'token 0x9f3c…41d7', rx, PY, { size: 11.5, font: MONO, fill: '#0d3b2c', stroke: C.green, color: C.green, pad: 8 });
+      if (rx > X0 + 10) pill(ctx, 'token 0x9f3c…41d7', rx, PY, { size: 11.5, font: MONO, fill: C.greenBg, stroke: C.green, color: C.green, pad: 8 });
       if (st > 3.2) {
         const a = seg(st, 3.2, 3.8);
         ctx.globalAlpha = a;
@@ -917,7 +930,7 @@ figure('fig-dmabuf', (ctx, t) => {
     trace(ROW2, C.gold, virtVal);
     // sweep head
     const hx = xOf(now);
-    ctx.fillStyle = 'rgba(234,226,183,.08)'; ctx.fillRect(hx - 1, 30, 2, GBOT - 30);
+    ctx.fillStyle = C.sweep; ctx.fillRect(hx - 1, 30, 2, GBOT - 30);
 
     // lead graph
     for (const e of events) {
@@ -964,7 +977,7 @@ figure('fig-dmabuf', (ctx, t) => {
         const at = (4 + i) * BEAT, p = eout(seg(tt, at, at + 0.25)) * (1 - seg(tt, 6.6, 7.0));
         if (p <= 0) return;
         ctx.globalAlpha = fade * p;
-        pill(ctx, s, 20 + (1 - p) * -20, 330 + i * 44, { align: 'left', size: 15, fill: 'rgba(0,26,40,.88)', stroke: C.line });
+        pill(ctx, s, 20 + (1 - p) * -20, 330 + i * 44, { align: 'left', size: 15, fill: C.scrim, stroke: C.line });
         ctx.globalAlpha = fade;
       });
     } else {
