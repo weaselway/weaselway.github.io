@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Linux desktop gets out of WSL without leaving the GPU</title>
+<meta name="description" content="Following one frame from a Linux desktop in WSL2 to a window on Windows: a virtual monitor, Mesa on Direct3D 12, a Windows kernel call that only Hyper-V may make, and two shared textures.">
+<meta name="theme-color" content="#001a28">
+<link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="routebar" id="routebar" aria-label="Where the frame is">
+  <div class="rb-track">
+    <div class="rb-line"><div class="rb-fill" id="rb-fill"></div></div>
+    <a href="#monitor" class="rb-stop" style="--i:0"><span>monitor</span></a>
+    <a href="#drawing" class="rb-stop" style="--i:1"><span>Mesa</span></a>
+    <a href="#dmabuf" class="rb-stop" style="--i:2"><span>dma-buf</span></a>
+    <a href="#copy" class="rb-stop" style="--i:3"><span>CPU copy</span></a>
+    <a href="#vail" class="rb-stop" style="--i:4"><span>VAIL</span></a>
+    <a href="#catch" class="rb-stop" style="--i:5"><span>VMBus</span></a>
+    <a href="#textures" class="rb-stop" style="--i:6"><span>textures</span></a>
+    <a href="#timing" class="rb-stop" style="--i:7"><span>vblank</span></a>
+    <a href="#desktop" class="rb-stop" style="--i:8"><span>desktop</span></a>
+    <a href="#daily" class="rb-stop" style="--i:9"><span>daily use</span></a>
+    <a href="#try" class="rb-stop" style="--i:10"><span>try it</span></a>
+    <div class="rb-card" id="rb-card" aria-hidden="true"></div>
+  </div>
+</nav>
+
+<header class="top">
+  <div class="col">
+    <p class="kicker"><a href="https://weaselway.narf.zone/">weaselway</a> · December 2026</p>
+    <h1>How a Linux desktop gets out of WSL without leaving the GPU</h1>
+    <p class="dek">Following one frame from GNOME inside WSL2 to a window on Windows: a virtual monitor, Mesa on Direct3D 12, a Windows kernel call that only Hyper-V may make, and two shared textures.</p>
+  </div>
+</header>
+
+<main>
+<div class="col">
+
+<figure class="wide">
+  <video class="footage" data-range="gnome" src="../videos/gnome.webm#t=5" autoplay muted loop playsinline preload="auto"></video>
+  <figcaption>GNOME in a window on Windows 11. Task Manager runs on the left, Chromium on GNOME runs a WebGL jellyfish demo at 120 frames per second, and the GNOME settings panel shows the virtual monitor: 1536 × 960 at 120 Hz.</figcaption>
+</figure>
+
+<p>weaselway runs a whole Linux desktop (GNOME, KDE Plasma, Hyprland, sway, niri and others) inside WSL2, the Linux virtual machine that comes with Windows, and shows it in a window on Windows. The desktop draws on the machine's own GPU.</p>
+
+<p>WSL can already show Linux apps. WSLg, the part of WSL that does this, gives every Linux app its own window on the Windows desktop. That works well for a terminal or an editor, but you get the apps without the desktop around them: the panel, the workspaces, the overview.</p>
+
+<p>WSLg also copies every frame through the CPU. The app draws on the GPU, the frame is copied into system memory and handed to Windows, and Windows uploads it to the GPU again. Nobody notices that for one terminal window, but a full-screen desktop at 120 Hz spends a large share of the CPU on these copies.</p>
+
+<p>With weaselway, a 4K desktop runs at 120 Hz with the CPU close to idle. To get there, Linux needed a virtual monitor, and the frames had to get past a Windows kernel call that refuses even administrators.</p>
+
+<p>In this article I follow one frame from the desktop to the Windows screen and explain what each stop on the way needed. Here is the whole route:</p>
+
+<figure class="wide">
+  <canvas id="fig-route" data-w="960" data-h="330" aria-label="The route of a frame: Linux app, compositor, dxgdrm, weaselwayd, then across to the viewer on Windows and onto the screen."></canvas>
+  <figcaption>The four parts between a Linux app and the Windows screen. The gold card is the frame. Click a box to jump to its part of the article.</figcaption>
+</figure>
+
+<ul>
+  <li><b>Compositor</b>: the program that draws the desktop, such as gnome-shell, KWin or Hyprland. It renders the frame.</li>
+  <li><b>dxgdrm</b>: a kernel module that plays the monitor.</li>
+  <li><b>weaselwayd</b>: a small daemon that picks up every finished frame.</li>
+  <li><b>Viewer</b>: a Windows build of FreeRDP, an open-source Remote Desktop client. It puts the frame in a window.</li>
+</ul>
+
+<h2 id="monitor">A virtual monitor</h2>
+
+<p>Inside WSL, Linux has no screen. There is no display device in <code>/dev/dri</code>, so a compositor that wants to drive a monitor has nothing to open. WSLg sidesteps that: it runs its own custom compositor, Weston, which sends its windows to Windows over Remote Desktop and never drives a monitor.</p>
+
+<p>Every compositor already knows how to drive a real monitor, though. On Linux, compositors do that through KMS (kernel mode setting, the kernel's interface for displays). The compositor opens a device in <code>/dev/dri</code>, finds a connector with a monitor on it, reads the monitor's EDID (the data block in which a monitor lists its sizes and refresh rates), picks a mode, and flips finished frames onto the screen.</p>
+
+<p>weaselway gives the compositor a monitor to drive: dxgdrm registers a display device with the parts a graphics card has.</p>
+
+<figure class="wide">
+  <canvas id="fig-monitor" data-w="960" data-h="600" aria-label="A virtual monitor is assembled from its KMS parts, then turns into the real viewer window in the recording."></canvas>
+  <figcaption>The parts dxgdrm registers: a CRTC (the display controller that reads a picture out of memory), a primary plane for the picture, a cursor plane, and a connector with an EDID. The dashed monitor ends up as the viewer's window on Windows.</figcaption>
+  <div class="controls"><button data-replay="fig-monitor">Replay</button></div>
+</figure>
+
+<p>To the compositor this looks like ordinary hardware: it picks a resolution and starts flipping frames, and nothing in its code checks for a cable. That is why GNOME, Plasma, Hyprland, sway and niri all run on their normal KMS code. weaselway carries a few small patches for some of them, for performance or to fix bugs, and none of those patches teach them about Windows.</p>
+
+<p>A real monitor reads the whole picture 120 times a second, whether anything changed or not. weaselway does not have to. With every frame, the compositor tells the kernel which rectangles changed (KMS calls them damage clips), and everything after dxgdrm touches only those. When the clock in the panel ticks, a few thousand pixels change out of the eight million on a 4K screen.</p>
+
+<figure class="wide">
+  <canvas id="fig-damage" data-w="960" data-h="540" class="interactive" aria-label="A small desktop. Moving the mouse and dragging the terminal shows which rectangles change in each frame."></canvas>
+  <figcaption>Move the pointer over this desktop, click folders and drag the terminal by its title bar. The orange outline is one rectangle around everything the compositor reported as changed in the last tenth of a second, so that you can see it, and the counter shows how many frames carried a change, against the 120 refreshes per second of a real monitor. The cursor sits on its own plane, so moving it changes nothing in the picture; switch the cursor plane off to see what it would cost otherwise.</figcaption>
+  <div class="controls">
+    <label><input type="checkbox" id="cursor-plane" checked> cursor plane</label>
+    <span class="readout" id="damage-count">&nbsp;</span>
+    <span class="readout" id="damage-readout">&nbsp;</span>
+  </div>
+</figure>
+
+<h2 id="drawing">Drawing on the Windows GPU</h2>
+
+<p>The compositor now has a monitor to draw for. Next it needs a GPU to draw with. WSL2 is a virtual machine, but its GPU is not emulated. Windows passes a device into the VM, <code>/dev/dxg</code>. Behind it sits dxgkrnl, which comes in two halves: a driver in WSL's Linux kernel, and the graphics kernel of Windows. The Linux half forwards the VM's GPU calls over VMBus (the channel Hyper-V uses between a host and its VMs), and the Windows half schedules them on the real GPU next to everything Windows itself draws. At the bottom of that stack, the graphics driver speaks Direct3D 12.</p>
+
+<p>Linux apps do not speak Direct3D 12. They speak OpenGL and Vulkan. Mesa, the open-source graphics stack that every Linux distro ships, has two drivers that translate: d3d12 runs OpenGL on Direct3D 12, and dzn, also called Dozen, does the same for Vulkan.</p>
+
+<figure class="wide">
+  <canvas id="fig-stack" data-w="960" data-h="560" aria-label="Zoom from the recording into a single pixel, which becomes the frame card and travels down the graphics stack from the Linux app to the GPU."></canvas>
+  <figcaption>One pixel of the jellyfish, and the layers that drew it. Everything above the dashed line runs in the VM, everything below it in Windows.</figcaption>
+  <div class="controls"><button data-replay="fig-stack">Replay</button></div>
+</figure>
+
+<h2 id="dmabuf">From the app to the compositor</h2>
+
+<p>A desktop frame is put together from the windows of many apps, and each app draws its window in its own process. On Linux, the app renders into a GPU buffer and hands it to the compositor as a dma-buf, a file descriptor that stands for the GPU memory. The descriptor travels over the Wayland socket, and the compositor reads the buffer where the app left it. Nothing is copied.</p>
+
+<p>Mesa offers dma-bufs only on a DRM device. DRM is the kernel's Direct Rendering Manager, and its devices are the GPU files in <code>/dev/dri</code>. WSL has none: the GPU is reached through <code>/dev/dxg</code>. Upstream Mesa therefore loads d3d12 as a software driver. It still renders on the GPU, but a software driver presents through <code>wl_shm</code>, Wayland's shared-memory buffers. Every frame of every window is copied from the GPU into system memory, and the compositor uploads it to the GPU again. That is WSLg's copy once more, one step earlier and once per window.</p>
+
+<p>Upstream dzn, the Vulkan driver, reports itself as a software device, so every Vulkan window goes through <code>wl_shm</code> too. Some apps refuse the setup altogether: Chromium looks for a render node and gives up on <code>/dev/dxg</code>, and Firefox turns GPU acceleration off when it finds no DRM device.</p>
+
+<figure class="wide">
+  <canvas id="fig-dmabuf" data-w="960" data-h="430" aria-label="Top: with wl_shm the app's frame is copied down to system memory and uploaded again by the compositor. Bottom: with a dma-buf the frame stays in one GPU buffer and only a file descriptor and a fence travel to the compositor."></canvas>
+  <figcaption>Top: upstream Mesa on WSL, where every frame of every window goes down to system memory and back up. Bottom: with dxgdrm, the frame stays in one GPU buffer, and only a file descriptor and a fence travel over the Wayland socket.</figcaption>
+</figure>
+
+<p>So dxgdrm is also a GPU device. Next to the virtual display, it registers a render node (the device file apps open to use a GPU without driving a display). The node allocates no GPU memory; every buffer still comes from Direct3D 12. weaselway's Mesa recognises the node and gives it to d3d12. From then on, OpenGL and Vulkan apps and the compositor see a hardware GPU that can pass dma-bufs.</p>
+
+<p>The buffers themselves needed more work. A buffer that d3d12 shares carries no fence, the marker that the GPU signals when it has finished a piece of work. Without one, the compositor cannot tell when the app has finished drawing into the buffer, and it sometimes shows a frame that is half drawn. dxgdrm wraps each shared buffer in a real dma-buf, which can carry the app's fence.</p>
+
+<aside class="qa">
+  <p class="q">Does every app need weaselway's Mesa, then?</p>
+  <p>To hand over dma-bufs, yes. Both ends of a hand-off have to understand these buffers and use the same GPU, so the compositor needs it too. An app that brings its own upstream Mesa falls back to <code>wl_shm</code> and its copies. This is the common case with Flatpak apps, because each Flatpak runtime brings its own Mesa.</p>
+</aside>
+
+<h2 id="copy">The copy through system memory</h2>
+
+<p>At this point the desktop frame exists. The compositor has drawn it from the windows of its apps, into a texture in GPU memory, owned by a process inside a virtual machine. The viewer is a Windows program, and it needs that texture in its window.</p>
+
+<p>The naive route goes through the CPU. weaselwayd reads the changed rectangles back from the GPU into memory that Windows and the VM share, and the viewer uploads them into a texture of its own. WSL already sets up such a shared memory region for WSLg, so this route works on every machine. weaselway keeps it as its fallback: for viewers that cannot share a texture, for buffers the compositor draws with the CPU, and for the "No compositor running" screen.</p>
+
+<figure class="wide">
+  <canvas id="fig-copy" data-w="960" data-h="460" aria-label="The frame card travels from GPU memory down to system memory and back up to GPU memory, while a counter shows the readback time against the frame budget."></canvas>
+  <figcaption>The fallback route. Both ends of the copy sit on the same GPU. The counter shows the readback measured on an older laptop at 1440 × 900, against the 8.3 ms a frame has at 120 Hz.</figcaption>
+</figure>
+
+<p>The readback alone takes 6 ms per frame for a 1440 × 900 window on an older laptop. Its screen runs at 60 Hz, but the readback takes as long at any refresh rate, and at 120 Hz it would use 6 of the 8.3 ms a frame has. Full screen on its built-in 2560 × 1440 display, the copies take about 30% of its CPU. The amount of data is easy to work out, because a pixel is four bytes: at 3840 × 2160 and 120 Hz, a full frame is 33 MB, which makes about 4 GB every second in each direction.</p>
+
+<div class="calc" id="calc">
+  <label>Screen <select id="calc-res">
+    <option value="1440x900">1440 × 900</option>
+    <option value="1920x1080">1920 × 1080</option>
+    <option value="2560x1440" selected>2560 × 1440</option>
+    <option value="3840x2160">3840 × 2160</option>
+  </select></label>
+  <label>at <select id="calc-hz">
+    <option>60</option><option selected>120</option><option>144</option>
+  </select> Hz</label>
+  <p id="calc-out"></p>
+</div>
+
+<p>Damage clips help when little changes. They do not help with a video, a game or the jellyfish, where the whole screen changes every frame. And all of this to move a picture from the GPU to the same GPU.</p>
+
+<h2 id="vail">VAIL and its access check</h2>
+
+<p>The Windows half of dxgkrnl has a part for exactly this, called VAIL (Virtualized Application Integrated Locally). It passes GPU objects between Windows and a VM, for things like Windows Sandbox. A Linux process asks dxgkrnl to share a buffer with the host, and a Windows process picks it up. Before it may, the Windows process has to register by calling <code>D3DKMTRegisterVailProcess</code>.</p>
+
+<p>I called it as my own user, as an elevated administrator, and with a token identical to that of <code>msrdc.exe</code>, WSLg's Remote Desktop client. Each call was refused with access denied.</p>
+
+<p>To find out who is allowed, I disassembled dxgkrnl. The check is a security descriptor on an internal object, <code>DXGVAILOBJECT</code>, and it allows exactly one SID (a Windows security identifier): <code>S-1-5-83-0</code>, "NT VIRTUAL MACHINE\Virtual Machines". The process that carries it is <code>vmwp.exe</code>, the worker process Hyper-V runs for each VM.</p>
+
+<p>Borrowing that identity works. A service running as LocalSystem can copy the worker process's token, impersonate it for the one call, and pass the handles on. But that service has to be installed on Windows, by an administrator, and keep running with the highest rights there are. I wanted weaselway to install with one command, put nothing on the Windows side, and run without administrator rights.</p>
+
+<h2 id="catch">Sending the texture into the VM</h2>
+
+<p>VAIL also works in the other direction. In the same disassembly I found that <code>D3DKMTDuplicateHandle</code> can send a texture from Windows into a VM, and that this path has no access check at all. The call needs only the VM's ID, which is on <code>wslhost.exe</code>'s command line.</p>
+
+<p>I tried it: the viewer made a texture and asked dxgkrnl to send it into the WSL VM. The call hung for five seconds and then failed. In the VM, dmesg had one new line: <code>unexpected host message</code>. dxgkrnl had packed the texture into a message on VMBus, and the dxgkrnl driver in WSL's kernel received it, did not know what to do with it, and dropped it. Windows waited for an answer that never came.</p>
+
+<p>dxgdrm catches the message before it is dropped. It uses kprobes, hooks that a kernel module can attach to almost any kernel function, and puts them on the two VMBus functions that hand the dxgkrnl driver its packets. When this message passes, dxgdrm takes it, builds the shared texture from it, and answers Windows with a random 64-bit token, well within the five seconds. Windows returns the token to the viewer as the result of its call, and the viewer passes it to weaselwayd over its Remote Desktop connection. weaselwayd then trades that token with dxgdrm for a file descriptor, and the texture opens in Linux like any other GPU buffer.</p>
+
+<figure class="wide">
+  <canvas id="fig-catch" data-w="960" data-h="440" aria-label="Messages flow from Windows to Linux over VMBus. Without dxgdrm the texture message is dropped and Windows times out; with dxgdrm it is caught and answered with a token."></canvas>
+  <figcaption>Send the texture with and without dxgdrm. The blue dots are the VM's ordinary GPU traffic. The five-second timeout runs in real time. The token and file descriptor are example values.</figcaption>
+  <div class="controls">
+    <button id="catch-off">Send without dxgdrm</button>
+    <button id="catch-on">Send with dxgdrm</button>
+  </div>
+</figure>
+
+<p>The whole exchange needs no administrator rights, and nothing gets installed on Windows.</p>
+
+<aside class="qa">
+  <p class="q">Isn't hooking kernel functions fragile?</p>
+  <p>It ties dxgdrm to WSL's kernel. Each kernel release needs its own dxgdrm build, and on a kernel without one, the desktop does not start at all. New kernels show up in WSL's pre-releases first, and weaselway builds dxgdrm for them before a WSL update brings them to everyone.</p>
+</aside>
+
+<h2 id="textures">Two shared textures</h2>
+
+<p>With sharing solved, the frame's route gets short. The viewer makes two textures for each window, A and B, in 10-bit colour, and shares both with the VM. When the compositor flips a frame, weaselwayd copies the changed rectangles into the texture the viewer is not showing, on the GPU. Once the GPU has finished, weaselwayd tells the viewer: present texture B, and this rectangle changed. The viewer draws from B from then on, and acknowledges once it no longer reads from A, which makes A free for the next frame.</p>
+
+<p>On the older laptop, the 6 ms readback is gone. weaselwayd only starts a copy on the GPU and goes on with its work, and the viewer spends 0.07 ms of CPU time per frame. Where the copies took about 30% of the CPU, the shared textures take less than one percent. This is how a 4K desktop runs at 120 Hz with the CPU close to idle.</p>
+
+<p>Laptops with a second GPU next to the integrated one work too. If the desktop renders on one GPU and the window lives on the other, the viewer copies each frame across through system memory. Only those machines pay for that copy.</p>
+
+<h2 id="timing">Frame timing</h2>
+
+<p>A real monitor refreshes on a fixed beat. Between two refreshes there is a short pause, the vblank, and that is when a new picture can be swapped in. Compositors time their drawing to it: they start a frame shortly before the next vblank, so the picture is fresh and still ready in time.</p>
+
+<p>A virtual monitor has no beat of its own, and making one up goes wrong. If dxgdrm ticked at its own idea of 120 Hz, its frames would drift against the refreshes of the real monitor. Some frames would arrive in time, others would miss their refresh by a fraction of a millisecond and wait a whole refresh period. You see that as stutter, even when every frame is fast.</p>
+
+<p>So the virtual monitor takes its beat from Windows. The viewer reports the refresh rate of the monitor its window is on. That number can be off by about one part in 10,000, which sounds harmless: at 120 Hz it is 0.8 µs per frame. But it adds up, and after about 80 seconds the two clocks are a whole frame apart. To correct that, the viewer measures the real refresh period over 10 seconds, and dxgdrm runs its vblank at that rate.</p>
+
+<p>The right rate still leaves the phase, the moment at which each beat falls: two beats can have the same tempo and still fall at different times. The viewer also reports how early each frame was ready before its monitor's vblank, and weaselwayd shifts dxgdrm's vblank to keep that at about 3 ms.</p>
+
+<figure class="wide">
+  <canvas id="fig-timing" data-w="960" data-h="430" aria-label="Heart-monitor style traces of the Windows vblank and the virtual vblank, with a graph of how early each frame is ready."></canvas>
+  <figcaption>The top trace is the Windows monitor, the middle one dxgdrm's virtual monitor, slowed down 20 times. The graph shows how early each frame was ready before the Windows vblank; red marks are frames that missed it.</figcaption>
+  <div class="controls" role="group" aria-label="Clock mode">
+    <button data-mode="own">own clock</button>
+    <button data-mode="rate">measured rate</button>
+    <button data-mode="lock">rate and phase</button>
+    <span class="readout" id="timing-readout">&nbsp;</span>
+  </div>
+</figure>
+
+<p>One more rule keeps frames from queuing up. dxgdrm holds back the compositor's page flip until weaselwayd has taken the frame. If the viewer falls behind, the desktop slows down with it, instead of piling up frames that would all arrive late.</p>
+
+<h2 id="desktop">Everything else a desktop needs</h2>
+
+<p>The picture is most of the work, but a desktop needs more. Input, sound and the clipboard go over the viewer's Remote Desktop connection, which runs on a vsock (a socket between the VM and Windows). Keyboard, mouse and touchpad input arrive as uinput devices (input devices created from user space), so the compositor handles them like hardware, gestures with three or more fingers included. Sound goes through PipeWire, and copy and paste works in both directions.</p>
+
+<p>The monitor's size follows the window. When you resize the viewer, weaselwayd sets a new mode on dxgdrm, and the compositor sees a monitor being plugged in with a different resolution. If the viewer spans several Windows monitors, weaselwayd connects more outputs, up to four, each with its own window.</p>
+
+<p>The desktop can also render in HDR. The viewer reads the HDR state of the Windows monitor its window is on. While Windows has HDR on there, the virtual monitor's EDID says that it can show HDR. Plasma, GNOME and Hyprland then offer their HDR switch, as on a real HDR monitor.</p>
+
+<p>In HDR, frames reach Windows with 10 bits per colour channel, through the 10-bit textures from earlier. The desktop also follows the laptop's brightness: change it in Windows, and the desktop gets the new peak brightness. Firefox plays HDR video from YouTube once its HDR setting is on.</p>
+
+<figure class="wide">
+  <canvas id="fig-desktops" data-w="960" data-h="600" aria-label="The four recorded desktops, GNOME, KDE Plasma, Hyprland and niri, cut to a beat and then shown side by side."></canvas>
+  <figcaption>GNOME, KDE Plasma, Hyprland and niri, all running the same WebGL demo on the same laptop.</figcaption>
+  <div class="controls"><button data-replay="fig-desktops">Replay</button></div>
+</figure>
+
+<h2 id="daily">Using it every day</h2>
+
+<p>Using weaselway every day turned up problems that have nothing to do with frames. One of them is signing in with a passkey that lives on my phone. The browser shows a QR code and the phone scans it. Then the phone and the computer have to find each other over Bluetooth, which proves that the phone is in the same room. WSL has no Bluetooth at all, because the laptop's adapter belongs to Windows.</p>
+
+<p>USB devices can cross over, though, so I give the VM a Bluetooth adapter of its own: a USB Bluetooth dongle, passed through to the VM. usbipd-win, a third-party Windows tool, does the passthrough over USB/IP (USB over a network connection), and the dongle shows up in Linux as if it were plugged in there.</p>
+<p>That alone was not enough on x86-64 PCs. WSL's kernel for them is built without rfkill (the kernel's on and off switch for radios), and GNOME hides a Bluetooth adapter it cannot switch. weaselway brings its own Bluetooth modules, built with rfkill, and loads them in place of WSL's. Now the adapter shows up in the desktop's settings, Bluetooth headphones connect, and the browser reaches my phone for the passkey.</p>
+
+<p>The same route works for other USB devices, and weaselway attaches listed devices again whenever they are plugged back in. usbipd-win is the only part that needs administrator rights: sharing a device asks for them, once per device. It is not part of weaselway, and you need it only for USB devices.</p>
+
+<p>With that fixed, weaselway works as my everyday desktop for development work, video calls in Microsoft Teams included.</p>
+
+<h2 id="try">Trying it</h2>
+
+<p>You need a GPU whose Windows driver supports WSL, and WSLg has to stay on, because weaselwayd uses the shared memory region it sets up.</p>
+
+<p>A release is a NixOS-WSL image with GNOME or Plasma, for x86-64 PCs (<code>amd64</code>) and for Windows on ARM (<code>arm64</code>). Download one from the <a href="https://github.com/weaselway/weaselway/releases/latest">latest release on GitHub</a> and import it in PowerShell:</p>
+
+<pre><code>wsl --install --from-file nixos-weaselway-gnome-&lt;amd64 or arm64&gt;-&lt;version&gt;.wsl --name Weaselway
+wsl -d Weaselway</code></pre>
+
+<p>Inside the distro, start the desktop and open its window:</p>
+
+<pre><code>ww-start-session
+ww-start-viewer</code></pre>
+
+<p>The viewer runs from inside the image, so nothing gets installed on Windows. If you would rather keep your own distro, an <a href="https://github.com/weaselway/weaselway/blob/main/distro/README.md">install script</a> sets up Ubuntu, Fedora, Arch or CachyOS, with weaselway's Mesa and the compositor with its patches. On ARM PCs, the script works with Ubuntu and Fedora, because Arch and CachyOS have no arm64 WSL images. The viewer and dxgdrm have arm64 builds too.</p>
+
+<p>weaselway is open source, MIT for most of it and GPL for the kernel module. The code is on <a href="https://github.com/weaselway/weaselway">GitHub</a>, the website is <a href="https://weaselway.narf.zone/">weaselway.narf.zone</a>, and questions go to the <a href="https://discord.gg/6HG8ac8XWZ">Discord server</a>. Try it, and tell me what broke.</p>
+
+</div>
+</main>
+
+<footer class="col foot">
+  <p>The figures are drawn live in your browser. The recordings come from a recent laptop.</p>
+</footer>
+
+<noscript><p class="col">The figures need JavaScript. The text reads fine without them.</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>
