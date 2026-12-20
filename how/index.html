@@ -90,7 +90,7 @@
 
 <figure class="wide">
   <canvas id="fig-damage" data-w="960" data-h="540" class="interactive" aria-label="A small desktop. Moving the mouse and dragging the terminal shows which rectangles change in each frame."></canvas>
-  <figcaption>Move the pointer over this desktop, click folders and drag the terminal by its title bar. The orange outline is one rectangle around everything the compositor reported as changed in the last tenth of a second, so that you can see it, and the counter shows how many frames carried a change, against the 120 refreshes per second of a real monitor. The cursor sits on its own plane, so moving it changes nothing in the picture; switch the cursor plane off to see what it would cost otherwise.</figcaption>
+  <figcaption>Move the pointer, click folders and drag the terminal by its title bar. The orange outline frames everything that changed in the last tenth of a second. The counter compares the frames that carried a change with the 120 refreshes per second of a real monitor. The cursor has its own plane, so moving it changes nothing; switch the plane off to see what it would cost.</figcaption>
   <div class="controls">
     <label><input type="checkbox" id="cursor-plane" checked> cursor plane</label>
     <span class="readout" id="damage-count">&nbsp;</span>

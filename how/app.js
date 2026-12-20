@@ -586,7 +586,6 @@ function drawCursor(ctx, x, y, s) {
       box(ctx, 60, y, 580, 52, { r: 10, fill: i === 5 ? C.greenBg : C.card, stroke: on ? C.gold : past ? C.past : C.line, lw: on ? 2.5 : 2 });
       txt(ctx, a, 80, y + 26, { size: 18, weight: 700, align: 'left' });
       txt(ctx, b, 620, y + 26, { size: 13.5, weight: 500, align: 'right', color: C.muted, font: BODY });
-      if (i === 1) pill(ctx, '150+ fixes', 340, y + 26, { size: 12, fill: C.bg, stroke: C.gold, color: C.gold });
       if (on) { ctx.setLineDash([4, 4]); ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(644, y + 26); ctx.lineTo(LANE - 30, cardY); ctx.stroke(); ctx.setLineDash([]); }
       ctx.globalAlpha = 1;
     });
