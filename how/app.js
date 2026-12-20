@@ -161,6 +161,8 @@ function loopRange(v, [a, b]) {
   v.addEventListener('timeupdate', () => { if (v.currentTime > b || v.currentTime < a - 0.5) v.currentTime = a; });
 }
 document.querySelectorAll('video[data-range]').forEach(v => loopRange(v, RANGE[v.dataset.range]));
+// 10-bit AV1 where the browser can play it (as on the main page), else VP9.
+const VEXT = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.09M.10"') ? '-av1.mp4' : '.webm';
 function useVideo(f, name, startAt) {
   let stage = f.cv.parentElement;
   if (!stage.classList.contains('stage')) {
@@ -172,7 +174,7 @@ function useVideo(f, name, startAt) {
   const v = document.createElement('video');
   v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-  v.src = `../videos/${name}.webm#t=${startAt}`;
+  v.src = `../videos/${name}${VEXT}#t=${startAt}`;
   stage.prepend(v);
   loopRange(v, RANGE[name]);
   const show = f.onShow, hide = f.onHide;
