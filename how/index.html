@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How a Linux desktop gets out of WSL without leaving the GPU</title>
-<meta name="description" content="Following one frame from a Linux desktop in WSL2 to a window on Windows: a virtual monitor, Mesa on Direct3D 12, a Windows kernel call that only Hyper-V may make, and two shared textures.">
+<meta name="description" content="Following one frame from a Linux desktop in WSL2 to a window on Windows: a virtual monitor, Mesa on Direct3D 12, a Windows kernel call that only Hyper-V may make, a way around it, and two shared textures.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#003049">
 <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,9 +34,9 @@
 
 <header class="top">
   <div class="col">
-    <p class="kicker"><a href="https://weaselway.narf.zone/">weaselway</a> · December 2026</p>
+    <p class="kicker"><a href="https://weaselway.narf.zone/">weaselway</a> · by Oliver Bestmann · December 2026</p>
     <h1>How a Linux desktop gets out of WSL without leaving the GPU</h1>
-    <p class="dek">Following one frame from GNOME inside WSL2 to a window on Windows: a virtual monitor, Mesa on Direct3D 12, a Windows kernel call that only Hyper-V may make, and two shared textures.</p>
+    <p class="dek">Following one frame from GNOME inside WSL2 to a window on Windows: a virtual monitor, Mesa on Direct3D 12, a Windows kernel call that only Hyper-V may make, a way around it, and two shared textures.</p>
   </div>
 </header>
 
@@ -56,7 +56,19 @@
 
 <p>With weaselway, a 4K desktop runs at 120 Hz with the CPU close to idle. To get there, Linux needed a virtual monitor, and the frames had to get past a Windows kernel call that refuses even administrators.</p>
 
-<p>In this article I follow one frame from the desktop to the Windows screen and explain what each stop on the way needed. Here is the whole route:</p>
+<h2 id="why">Why a Linux desktop on Windows</h2>
+
+<p>If Linux runs well on your computer and you are allowed to install it, a native installation is the better choice. Often one of the two is not true.</p>
+
+<p>Some laptops do not run Linux well. On laptops with Snapdragon chips, support differs from model to model, and the camera, the touchpad or sleep may not work yet. Brand-new x86 laptops can have the same problem for a while. In WSL, Windows keeps driving the hardware with its own drivers, and Linux only needs the GPU, which WSL passes through on x86-64 and on ARM.</p>
+
+<p>Many companies hand out Windows laptops. Developers there often get WSL, but no permission to install a second operating system. weaselway installs nothing on Windows and needs no administrator rights there. It is a WSL distro like any other.</p>
+
+<p>Then there is trying Linux out. Dual boot means shrinking a partition and changing the boot loader, and with BitLocker on, Windows may ask for the recovery key the next time it starts. A WSL distro is a single disk image file, and <code>wsl --unregister</code> deletes it again.</p>
+
+<h2 id="route">The route of a frame</h2>
+
+<p>I built weaselway, and in this article I follow one frame from the desktop to the Windows screen and explain what each stop on the way needed. Here is the whole route:</p>
 
 <figure class="wide">
   <canvas id="fig-route" data-w="960" data-h="330" aria-label="The route of a frame: Linux app, compositor, dxgdrm, weaselwayd, then across to the viewer on Windows and onto the screen."></canvas>
@@ -114,7 +126,7 @@
 
 <p>A desktop frame is put together from the windows of many apps, and each app draws its window in its own process. On Linux, the app renders into a GPU buffer and hands it to the compositor as a dma-buf, a file descriptor that stands for the GPU memory. The descriptor travels over the Wayland socket, and the compositor reads the buffer where the app left it. Nothing is copied.</p>
 
-<p>Mesa offers dma-bufs only on a DRM device. DRM is the kernel's Direct Rendering Manager, and its devices are the GPU files in <code>/dev/dri</code>. WSL has none: the GPU is reached through <code>/dev/dxg</code>. Upstream Mesa therefore loads d3d12 as a software driver. It still renders on the GPU, but a software driver presents through <code>wl_shm</code>, Wayland's shared-memory buffers. Every frame of every window is copied from the GPU into system memory, and the compositor uploads it to the GPU again. That is WSLg's copy once more, one step earlier and once per window.</p>
+<p>Mesa offers dma-bufs only on a DRM device. DRM is the kernel's Direct Rendering Manager, and its devices are the GPU files in <code>/dev/dri</code>. WSL has none: the GPU is reached through <code>/dev/dxg</code>. Without a DRM device, upstream Mesa puts d3d12 in the same class as its CPU renderers, which it calls software drivers. d3d12 still renders on the GPU, but every driver in that class presents through <code>wl_shm</code>, Wayland's shared-memory buffers. Every frame of every window is copied from the GPU into system memory, and the compositor uploads it to the GPU again. That is WSLg's copy once more, one step earlier and once per window.</p>
 
 <p>Upstream dzn, the Vulkan driver, reports itself as a software device, so every Vulkan window goes through <code>wl_shm</code> too. Some apps refuse the setup altogether: Chromium looks for a render node and gives up on <code>/dev/dxg</code>, and Firefox turns GPU acceleration off when it finds no DRM device.</p>
 
@@ -148,12 +160,12 @@
 <div class="calc" id="calc">
   <label>Screen <select id="calc-res">
     <option value="1440x900">1440 × 900</option>
-    <option value="1920x1080">1920 × 1080</option>
-    <option value="2560x1440" selected>2560 × 1440</option>
+    <option value="1920x1080" selected>1920 × 1080</option>
+    <option value="2560x1440">2560 × 1440</option>
     <option value="3840x2160">3840 × 2160</option>
   </select></label>
   <label>at <select id="calc-hz">
-    <option>60</option><option selected>120</option><option>144</option>
+    <option selected>60</option><option>120</option><option>144</option>
   </select> Hz</label>
   <p id="calc-out"></p>
 </div>
@@ -196,9 +208,9 @@
 
 <h2 id="textures">Two shared textures</h2>
 
-<p>With sharing solved, the frame's route gets short. The viewer makes two textures for each window, A and B, in 10-bit colour, and shares both with the VM. When the compositor flips a frame, weaselwayd copies the changed rectangles into the texture the viewer is not showing, on the GPU. Once the GPU has finished, weaselwayd tells the viewer: present texture B, and this rectangle changed. The viewer draws from B from then on, and acknowledges once it no longer reads from A, which makes A free for the next frame.</p>
+<p>With sharing solved, the frame's route gets short. The viewer makes two textures the size of the virtual monitor, A and B, in 10-bit colour, and shares both with the VM. When the compositor flips a frame, weaselwayd copies the changed rectangles into the texture the viewer is not showing, on the GPU. Once the GPU has finished, weaselwayd tells the viewer: present texture B, and this rectangle changed. The viewer draws from B from then on, and acknowledges once it no longer reads from A, which makes A free for the next frame.</p>
 
-<p>On the older laptop, the 6 ms readback is gone. weaselwayd only starts a copy on the GPU and goes on with its work, and the viewer spends 0.07 ms of CPU time per frame. Where the copies took about 30% of the CPU, the shared textures take less than one percent. This is how a 4K desktop runs at 120 Hz with the CPU close to idle.</p>
+<p>On the older laptop, the 6 ms readback is gone. weaselwayd only starts a copy on the GPU and goes on with its work, and the viewer spends 0.07 ms of CPU time per frame. Where the copies took about 30% of the CPU, the shared textures take less than one percent. The same holds on a recent laptop with a 4K screen: the desktop runs at 120 Hz there with the CPU close to idle.</p>
 
 <p>Laptops with a second GPU next to the integrated one work too. If the desktop renders on one GPU and the window lives on the other, the viewer copies each frame across through system memory. Only those machines pay for that copy.</p>
 
@@ -243,14 +255,11 @@
 
 <h2 id="daily">Using it every day</h2>
 
-<p>Using weaselway every day turned up problems that have nothing to do with frames. One of them is signing in with a passkey that lives on my phone. The browser shows a QR code and the phone scans it. Then the phone and the computer have to find each other over Bluetooth, which proves that the phone is in the same room. WSL has no Bluetooth at all, because the laptop's adapter belongs to Windows.</p>
+<p>Using weaselway every day turned up problems that have nothing to do with frames. The largest was Bluetooth. WSL has none, because the laptop's adapter belongs to Windows, and without it I could not sign in with a passkey on my phone: the phone and the computer find each other over Bluetooth. So I give the VM a USB Bluetooth dongle, passed through with usbipd-win, a third-party Windows tool for USB/IP (USB over a network connection). On x86-64, WSL's kernel is built without rfkill (the kernel's on and off switch for radios), and GNOME hides an adapter it cannot switch, so weaselway brings its own Bluetooth modules. Now the adapter shows up in the desktop's settings, headphones connect, and the passkey sign-in works.</p>
 
-<p>USB devices can cross over, though, so I give the VM a Bluetooth adapter of its own: a USB Bluetooth dongle, passed through to the VM. usbipd-win, a third-party Windows tool, does the passthrough over USB/IP (USB over a network connection), and the dongle shows up in Linux as if it were plugged in there.</p>
-<p>That alone was not enough on x86-64 PCs. WSL's kernel for them is built without rfkill (the kernel's on and off switch for radios), and GNOME hides a Bluetooth adapter it cannot switch. weaselway brings its own Bluetooth modules, built with rfkill, and loads them in place of WSL's. Now the adapter shows up in the desktop's settings, Bluetooth headphones connect, and the browser reaches my phone for the passkey.</p>
+<p>Other USB devices cross over the same way, and weaselway attaches listed devices again when they are plugged back in. usbipd-win is the only part that needs administrator rights, once per device. It is not part of weaselway.</p>
 
-<p>The same route works for other USB devices, and weaselway attaches listed devices again whenever they are plugged back in. usbipd-win is the only part that needs administrator rights: sharing a device asks for them, once per device. It is not part of weaselway, and you need it only for USB devices.</p>
-
-<p>With that fixed, weaselway works as my everyday desktop for development work, video calls in Microsoft Teams included.</p>
+<p>With that fixed, weaselway works as my everyday desktop for development work, video calls in Microsoft Teams included. I use it in full screen every day. The only thing I see of Windows is the lock screen.</p>
 
 <h2 id="try">Trying it</h2>
 
@@ -265,6 +274,8 @@ wsl -d Weaselway</code></pre>
 
 <pre><code>ww-start-session
 ww-start-viewer</code></pre>
+
+<p>Other compositors, such as sway or Hyprland, run as a custom session. The <a href="https://github.com/weaselway/weaselway#other-compositors">README</a> explains how to add one to the image.</p>
 
 <p>The viewer runs from inside the image, so nothing gets installed on Windows. If you would rather keep your own distro, an <a href="https://github.com/weaselway/weaselway/blob/main/distro/README.md">install script</a> sets up Ubuntu, Fedora, Arch or CachyOS, with weaselway's Mesa and the compositor with its patches. On ARM PCs, the script works with Ubuntu and Fedora, because Arch and CachyOS have no arm64 WSL images. The viewer and dxgdrm have arm64 builds too.</p>
 
